@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A3 SoundPilot — The Living Sound Experience</title>
+<style>
+:root{--ink:#eaf1e9;--muted:#a9b8ad;--gold:#e7c77a;--panel:rgba(9,20,19,.78);--line:rgba(220,235,220,.16)}
+*{box-sizing:border-box}
+body{margin:0;background:#091411;color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:24px}
+main{width:min(1120px,100%)}
+header{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:0 0 16px}
+.kicker{letter-spacing:.22em;text-transform:uppercase;color:var(--gold);font-size:11px;font-weight:700}
+h1{font-size:clamp(25px,4vw,40px);line-height:1.05;margin:6px 0}
+.sub{color:var(--muted);margin:0}
+.tag{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--gold);font-size:12px;white-space:nowrap}
+.game-wrap{position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#10231e;box-shadow:0 24px 70px #0008}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,#07120bbd,#07120bdf);padding:20px;text-align:center}
+.overlay.hidden{display:none}
+.dialog{max-width:470px}
+.dialog h2{font-size:clamp(23px,4vw,34px);margin:0 0 8px}
+.dialog p{color:#c3d0c4;margin:0 0 18px}
+button{border:0;border-radius:999px;background:var(--gold);color:#182018;font-weight:750;padding:12px 20px;font-size:14px;cursor:pointer}
+button:hover{filter:brightness(1.07)}
+button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.hud{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px;margin-top:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px 14px;min-width:0}
+.label{color:var(--muted);font-size:10px;letter-spacing:.16em;text-transform:uppercase}
+.value{font-size:14px;font-weight:650;margin-top:3px}
+#event{color:var(--gold)}
+.meter{height:5px;border-radius:9px;background:#ffffff1a;margin-top:9px;overflow:hidden}
+.meter span{display:block;height:100%;width:18%;background:var(--gold);transition:width .35s}
+.bottom{display:flex;justify-content:space-between;gap:14px;align-items:center;margin-top:12px;color:var(--muted);font-size:12px}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+.note{margin-top:18px;color:#91a398;font-size:12px}
+@media(max-width:650px){body{padding:14px}.hud{grid-template-columns:1fr 1fr}.hud .panel:first-child{grid-column:1/-1}.bottom{align-items:flex-start;flex-direction:column}header{align-items:flex-start;flex-direction:column}.tag{white-space:normal}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div><div class="kicker">A3Agency · AI Agents for Video Games</div><h1>A3 SoundPilot</h1><p class="sub">The Living Sound Experience — prototype 0.1</p></div>
+ <div class="tag">INTERACTIVE AUDIO DEMO</div>
+</header>
+<section class="game-wrap">
+ <canvas id="game" width="960" height="540" aria-label="A small forest exploration game"></canvas>
+ <div class="overlay" id="start">
+  <div class="dialog">
+   <div class="kicker">A small world · A responsive soundscape</div>
+   <h2>Enter the quiet forest</h2>
+   <p>Explore the clearing, approach the strange glowing gate, and find the ancient light. Notice how the sound changes with your actions.</p>
+   <button id="startBtn">Start experience</button>
+  </div>
+ </div>
+ <div class="overlay hidden" id="finish">
+  <div class="dialog">
+   <div class="kicker">SoundPilot · Discovery complete</div>
+   <h2>The forest remembers.</h2>
+   <p>You found the light. The soundscape has moved from exploration to discovery.</p>
+   <button id="againBtn">Play again</button>
+  </div>
+ </div>
+</section>
+<section class="hud">
+ <div class="panel"><div class="label">Current sound state</div><div class="value" id="event">Waiting to begin</div><div class="meter"><span id="meter"></span></div></div>
+ <div class="panel"><div class="label">World event</div><div class="value" id="world">The forest is quiet</div></div>
+ <div class="panel"><div class="label">Sound layers</div><div class="value" id="layers">Audio is paused</div></div>
+</section>
+<div class="bottom">
+ <div>Move with <b>W A S D</b> or <b>arrow keys</b>. Find the glowing light.</div>
+ <div class="controls"><button class="secondary" id="muteBtn">Mute sound</button><button class="secondary" id="resetBtn">Reset game</button></div>
+</div>
+<p class="note">Prototype note: gameplay events currently drive a rule-based adaptive audio system using original synthesized tones. This is the first technical layer; an AI decision-making layer can be added later.</p>
+</main>
+<script>
+(() => {
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+const startOverlay=$('start'),finishOverlay=$('finish');
+const W=960,H=540;
+let player={x:150,y:390,r:13}, keys={}, running=false, won=false, muted=false;
+let audio=null, state='exploration', lastState='', t=0, pulse=0;
+const relic={x:790,y:265,r:17};
+const gate={x:490,y:160,r:76};
+const trees=[
+ [70,90,35],[180,120,28],[300,70,42],[410,420,34],[570,440,40],[700,95,34],[870,130,43],[900,410,36],[280,300,25],[640,330,28]
+];
+function roundedRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
+function draw(){
+ t+=0.016; pulse=(Math.sin(t*2.1)+1)/2;
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1b3930');g.addColorStop(1,'#0c201b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ // soft ground paths
+ ctx.strokeStyle='#a5bd8b18';ctx.lineWidth=65;ctx.beginPath();ctx.moveTo(90,420);ctx.bezierCurveTo(320,500,390,250,520,280);ctx.bezierCurveTo(650,320,680,200,850,265);ctx.stroke();
+ // distant mist
+ for(let i=0;i<5;i++){ctx.fillStyle=`rgba(180,204,173,${.025+i*.006})`;ctx.beginPath();ctx.ellipse(170+i*180,100+i%2*250,150,30,0,0,Math.PI*2);ctx.fill();}
+ // trees
+ trees.forEach(([x,y,r],i)=>{ctx.fillStyle='#07171088';ctx.beginPath();ctx.ellipse(x,y+17,r*1.1,r*.48,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=i%2?'#244b39':'#1c402f';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#83a66c22';ctx.beginPath();ctx.arc(x-r*.25,y-r*.25,r*.48,0,Math.PI*2);ctx.fill();});
+ // gate danger zone
+ const nearGate=Math.hypot(player.x-gate.x,player.y-gate.y)<gate.r+55;
+ ctx.strokeStyle=`rgba(210,119,85,${.25+pulse*.22})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(gate.x,gate.y,gate.r+Math.sin(t*2)*4,0,Math.PI*2);ctx.stroke();
+ ctx.fillStyle='#9b55321c';ctx.beginPath();ctx.arc(gate.x,gate.y,gate.r,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle='#c38d62';ctx.lineWidth=5;ctx.beginPath();ctx.arc(gate.x,gate.y,39,-Math.PI*.82,Math.PI*.82);ctx.stroke();
+ ctx.fillStyle='#f0bd7b';ctx.globalAlpha=.35+pulse*.25;ctx.beginPath();ctx.arc(gate.x,gate.y,10+pulse*5,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+ // relic
+ ctx.save();ctx.translate(relic.x,relic.y);ctx.rotate(t*.35);ctx.shadowBlur=22+pulse*15;ctx.shadowColor='#f3d98a';ctx.fillStyle='#f4d98d';ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(13,0);ctx.lineTo(0,22);ctx.lineTo(-13,0);ctx.closePath();ctx.fill();ctx.restore();
+ ctx.strokeStyle='#f3d98a55';ctx.lineWidth=2;ctx.beginPath();ctx.arc(relic.x,relic.y,31+pulse*7,0,Math.PI*2);ctx.stroke();
+ // player
+ ctx.shadowBlur=16;ctx.shadowColor='#d7efc6';ctx.fillStyle='#e3edcf';ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+ ctx.fillStyle='#314b38';ctx.beginPath();ctx.arc(player.x+4,player.y-3,3,0,Math.PI*2);ctx.fill();
+ // labels
+ ctx.font='13px system-ui';ctx.fillStyle='#d5dfc8';ctx.fillText('ANCIENT GATE',gate.x-49,gate.y+105);ctx.fillStyle='#f2dfa9';ctx.fillText('THE LIGHT',relic.x-31,relic.y+48);
+ // subtle vignette
+ const vg=ctx.createRadialGradient(W/2,H/2,120,W/2,H/2,600);vg.addColorStop(0,'transparent');vg.addColorStop(1,'#020a08aa');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+ if(!running&&!won){ctx.fillStyle='#d9e6d5aa';ctx.font='16px system-ui';ctx.fillText('A quiet place waits beyond the trees…',32,42);}
+ requestAnimationFrame(draw);
+}
+function makeAudio(){
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC){$('layers').textContent='Audio unavailable in this browser';return;}
+ const ac=new AC(), master=ac.createGain();master.gain.value=muted?0:.55;master.connect(ac.destination);
+ function voice(freq,type,vol,detune=0){
+  const o=ac.createOscillator(),gain=ac.createGain(),filter=ac.createBiquadFilter();
+  o.type=type;o.frequency.value=freq;o.detune.value=detune;filter.type='lowpass';filter.frequency.value=900;
+  gain.gain.value=0; o.connect(filter);filter.connect(gain);gain.connect(master);o.start();return {o,gain,filter};
+ }
+ const pad1=voice(110,'sine',.10,-4),pad2=voice(164.81,'triangle',.06,3),pulseVoice=voice(55,'sine',.08),tension=voice(73.42,'triangle',.07),spark=voice(659.25,'sine',.05);
+ audio={ac,master,pad1,pad2,pulseVoice,tension,spark};
+ setState('exploration');
+}
+function ramp(v,val,d=.8){const now=audio.ac.currentTime;v.gain.gain.cancelScheduledValues(now);v.gain.gain.setTargetAtTime(val,now,d);}
+function setState(next){
+ if(!audio||next===lastState)return;lastState=next;state=next;
+ const a=audio;
+ if(next==='exploration'){
+  ramp(a.pad1,.105);ramp(a.pad2,.055);ramp(a.pulseVoice,.012);ramp(a.tension,0);ramp(a.spark,0);
+  $('event').textContent='Exploration · calm ambient layers';$('world').textContent='The forest is quiet';$('layers').textContent='Warm drone · soft harmonic bed';$('meter').style.width='18%';
+ }else if(next==='danger'){
+  ramp(a.pad1,.08);ramp(a.pad2,.035);ramp(a.pulseVoice,.065,.25);ramp(a.tension,.055,.35);ramp(a.spark,0);
+  $('event').textContent='Approaching danger · tension rising';$('world').textContent='The ancient gate is reacting';$('layers').textContent='Ambient bed · low pulse · tension';$('meter').style.width='78%';
+ }else if(next==='discovery'){
+  ramp(a.pad1,.09);ramp(a.pad2,.075);ramp(a.pulseVoice,.025);ramp(a.tension,0);ramp(a.spark,.035,.25);
+  $('event').textContent='Discovery · luminous harmony';$('world').textContent='A hidden light has awakened';$('layers').textContent='Ambient bed · bright harmonic layer';$('meter').style.width='55%';
+ }else if(next==='victory'){
+  ramp(a.pad1,.07);ramp(a.pad2,.09);ramp(a.pulseVoice,0);ramp(a.tension,0);ramp(a.spark,.07,.2);
+  $('event').textContent='Victory · resolution';$('world').textContent='The light is yours';$('layers').textContent='Warm harmony · sparkling high layer';$('meter').style.width='100%';
+ }
+}
+function update(){
+ if(!running||won)return;
+ const speed=3.1;let dx=0,dy=0;
+ if(keys.ArrowUp||keys.w||keys.W)dy-=1;if(keys.ArrowDown||keys.s||keys.S)dy+=1;
+ if(keys.ArrowLeft||keys.a||keys.A)dx-=1;if(keys.ArrowRight||keys.d||keys.D)dx+=1;
+ if(dx&&dy){dx*=.707;dy*=.707;}
+ player.x=Math.max(24,Math.min(W-24,player.x+dx*speed));player.y=Math.max(24,Math.min(H-24,player.y+dy*speed));
+ const dGate=Math.hypot(player.x-gate.x,player.y-gate.y);
+ const dRelic=Math.hypot(player.x-relic.x,player.y-relic.y);
+ if(dRelic<34){won=true;running=false;setState('victory');finishOverlay.classList.remove('hidden');}
+ else if(dGate<gate.r+42)setState('danger');else setState('exploration');
+ requestAnimationFrame(update);
+}
+function begin(){
+ startOverlay.classList.add('hidden');finishOverlay.classList.add('hidden');player={x:150,y:390,r:13};won=false;running=true;lastState='';
+ if(!audio)makeAudio();if(audio)audio.ac.resume().then(()=>setState('exploration'));
+ update();
+}
+document.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key]=true;});
+document.addEventListener('keyup',e=>keys[e.key]=false);
+$('startBtn').addEventListener('click',begin);$('againBtn').addEventListener('click',begin);
+$('resetBtn').addEventListener('click',()=>{running=false;won=false;player={x:150,y:390,r:13};finishOverlay.classList.add('hidden');startOverlay.classList.remove('hidden');lastState='';});
+$('muteBtn').addEventListener('click',()=>{muted=!muted;$('muteBtn').textContent=muted?'Unmute sound':'Mute sound';if(audio){audio.master.gain.setTargetAtTime(muted?0:.55,audio.ac.currentTime,.08);}});
+draw();
+})();
+</script>
+</body>
+</html>

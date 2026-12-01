@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A3 SoundPilot — Prototype 0.2</title>
+<style>
+:root{--ink:#edf2e8;--muted:#aab9ad;--gold:#e8cc8b;--line:#ffffff24;--panel:#0b1916eF}
+*{box-sizing:border-box}body{margin:0;background:#08120f;color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:22px;display:flex;justify-content:center}
+main{width:min(1120px,100%)}header{display:flex;justify-content:space-between;align-items:end;gap:15px;margin-bottom:15px}.kicker{color:var(--gold);letter-spacing:.2em;text-transform:uppercase;font-size:10px;font-weight:800}h1{font-size:clamp(26px,4vw,40px);line-height:1.05;margin:6px 0}.sub{color:var(--muted);margin:0}.tag{border:1px solid var(--line);border-radius:99px;padding:7px 12px;color:var(--gold);font-size:11px}
+.game{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:#10251d;box-shadow:0 24px 70px #0008}canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;background:#06110edb}.overlay.hidden{display:none}.dialog{max-width:500px}.dialog h2{font-size:clamp(23px,4vw,34px);margin:6px 0}.dialog p{color:#c3d0c4;margin:0 0 17px}
+button{border:1px solid transparent;border-radius:99px;padding:10px 16px;background:var(--gold);color:#182019;font-weight:750;cursor:pointer;font-size:13px}button:hover{filter:brightness(1.08)}button.alt{background:transparent;color:var(--ink);border-color:var(--line)}button.selected{background:#e8cc8b;color:#172019;border-color:#e8cc8b}
+.hud{display:grid;grid-template-columns:1.15fr 1fr 1.15fr;gap:10px;margin-top:11px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px 14px;min-width:0}.label{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}.value{font-weight:700;margin-top:3px;font-size:14px}.gold{color:var(--gold)}.meter{height:5px;border-radius:8px;background:#ffffff20;margin-top:9px;overflow:hidden}.meter span{display:block;height:100%;width:15%;background:var(--gold);transition:width .5s}
+.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:12px;flex-wrap:wrap}.profiles,.actions{display:flex;gap:7px;flex-wrap:wrap}.profile-note{font-size:12px;color:var(--muted);margin-top:7px}.bottom{font-size:12px;color:var(--muted);margin-top:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.note{font-size:11px;color:#87988d;margin-top:17px}
+@media(max-width:650px){body{padding:12px}.hud{grid-template-columns:1fr 1fr}.hud .panel:first-child{grid-column:1/-1}header{align-items:flex-start;flex-direction:column}.toolbar{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body><main>
+<header><div><div class="kicker">A3Agency · AI Agents for Video Games</div><h1>A3 SoundPilot</h1><p class="sub">The Living Sound Experience · Prototype 0.2</p></div><div class="tag">ADAPTIVE AUDIO SYSTEM</div></header>
+<section class="game">
+<canvas id="world" width="960" height="540"></canvas>
+<div class="overlay" id="intro"><div class="dialog"><div class="kicker">A responsive soundscape</div><h2>Enter the living forest</h2><p>Choose a sound identity, then explore. The same gameplay event will feel different depending on the world’s musical personality.</p><button id="start">Start experience</button></div></div>
+<div class="overlay hidden" id="end"><div class="dialog"><div class="kicker">Discovery complete</div><h2>The forest remembers.</h2><p>The soundscape has followed your journey from exploration to discovery.</p><button id="replay">Play again</button></div></div>
+</section>
+<div class="toolbar"><div><div class="label">Choose sound identity</div><div class="profiles" style="margin-top:7px"><button class="alt selected" data-profile="mystery">Mystery</button><button class="alt" data-profile="adventure">Adventure</button><button class="alt" data-profile="action">Action</button></div><div class="profile-note" id="profileText">Mystery · spacious, delicate, atmospheric</div></div><div class="actions"><button class="alt" id="mute">Mute sound</button><button class="alt" id="reset">Reset</button></div></div>
+<section class="hud">
+<div class="panel"><div class="label">Adaptive audio state</div><div class="value gold" id="audioState">Waiting to begin</div><div class="meter"><span id="meter"></span></div></div>
+<div class="panel"><div class="label">Gameplay event</div><div class="value" id="event">The forest is quiet</div></div>
+<div class="panel"><div class="label">Active audio layers</div><div class="value" id="layers">Audio paused</div></div>
+</section>
+<div class="bottom"><span>Move with <b>W A S D</b> or <b>arrow keys</b>. Find the golden light.</span><span>On touchscreens: tap the ground to move.</span></div>
+<p class="note">Prototype 0.2 · Original synthesized audio, smooth layer transitions and three selectable sound profiles. The adaptive decisions are currently rule-based; the AI interpretation layer is a later development stage.</p>
+</main>
+<script>
+(()=>{
+const c=document.getElementById('world'),x=c.getContext('2d'),$=id=>document.getElementById(id);
+const W=960,H=540;let p={x:125,y:405},keys={},running=false,won=false,profile='mystery',muted=false,audio=null,last='';let clock=0;
+const gate={x:485,y:168,r:76},crystal={x:800,y:265},trees=[[65,100,36],[170,125,28],[300,72,42],[410,425,35],[570,440,40],[700,95,34],[880,125,43],[900,415,36],[275,305,26],[650,340,29],[790,465,28]];
+const profileInfo={mystery:'Mystery · spacious, delicate, atmospheric',adventure:'Adventure · warm, uplifting, cinematic',action:'Action · energetic, rhythmic, bold'};
+document.querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{profile=b.dataset.profile;document.querySelectorAll('[data-profile]').forEach(q=>q.classList.toggle('selected',q===b));$('profileText').textContent=profileInfo[profile];if(audio)applyState(currentState,true);});
+let currentState='exploration';
+function draw(){
+ clock+=.016;let pulse=(Math.sin(clock*2)+1)/2;
+ let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1d3d31');g.addColorStop(1,'#0b1c17');x.fillStyle=g;x.fillRect(0,0,W,H);
+ x.strokeStyle='#c2d5a512';x.lineWidth=72;x.beginPath();x.moveTo(80,430);x.bezierCurveTo(300,500,390,260,520,280);x.bezierCurveTo(670,320,680,200,860,260);x.stroke();
+ for(let i=0;i<6;i++){x.fillStyle=`rgba(181,205,172,${.025+i*.006})`;x.beginPath();x.ellipse(120+i*155,90+(i%2)*280,160,32,0,0,Math.PI*2);x.fill();}
+ trees.forEach(([tx,ty,r],i)=>{x.fillStyle='#06120d99';x.beginPath();x.ellipse(tx,ty+18,r*1.1,r*.48,0,0,Math.PI*2);x.fill();x.fillStyle=i%2?'#28523d':'#1c422f';x.beginPath();x.arc(tx,ty,r,0,Math.PI*2);x.fill();x.fillStyle='#a1bd7c20';x.beginPath();x.arc(tx-r*.25,ty-r*.25,r*.48,0,0,Math.PI*2);x.fill();});
+ x.strokeStyle=`rgba(217,150,99,${.2+pulse*.24})`;x.lineWidth=3;x.beginPath();x.arc(gate.x,gate.y,gate.r+Math.sin(clock*2)*4,0,Math.PI*2);x.stroke();x.fillStyle='#9b55321c';x.beginPath();x.arc(gate.x,gate.y,gate.r,0,Math.PI*2);x.fill();
+ x.strokeStyle='#c99a6b';x.lineWidth=5;x.beginPath();x.arc(gate.x,gate.y,39,-Math.PI*.82,Math.PI*.82);x.stroke();x.fillStyle='#f0bd7b';x.globalAlpha=.35+pulse*.3;x.beginPath();x.arc(gate.x,gate.y,10+pulse*5,0,Math.PI*2);x.fill();x.globalAlpha=1;
+ x.save();x.translate(crystal.x,crystal.y);x.rotate(clock*.35);x.shadowBlur=22+pulse*15;x.shadowColor='#f3d98a';x.fillStyle='#f4d98d';x.beginPath();x.moveTo(0,-22);x.lineTo(13,0);x.lineTo(0,22);x.lineTo(-13,0);x.closePath();x.fill();x.restore();x.strokeStyle='#f3d98a55';x.lineWidth=2;x.beginPath();x.arc(crystal.x,crystal.y,31+pulse*7,0,Math.PI*2);x.stroke();
+ x.shadowBlur=17;x.shadowColor='#d7efc6';x.fillStyle='#e3edcf';x.beginPath();x.arc(p.x,p.y,13,0,Math.PI*2);x.fill();x.shadowBlur=0;x.fillStyle='#314b38';x.beginPath();x.arc(p.x+4,p.y-3,3,0,Math.PI*2);x.fill();
+ x.font='13px system-ui';x.fillStyle='#d5dfc8';x.fillText('ANCIENT GATE',gate.x-49,gate.y+105);x.fillStyle='#f2dfa9';x.fillText('THE LIGHT',crystal.x-31,crystal.y+48);
+ let v=x.createRadialGradient(W/2,H/2,120,W/2,H/2,610);v.addColorStop(0,'transparent');v.addColorStop(1,'#020a08aa');x.fillStyle=v;x.fillRect(0,0,W,H);
+ requestAnimationFrame(draw);
+}
+function makeAudio(){
+ let AC=window.AudioContext||window.webkitAudioContext;if(!AC){$('layers').textContent='Web Audio unavailable';return}
+ let ac=new AC(),master=ac.createGain();master.gain.value=muted?0:.5;master.connect(ac.destination);
+ function voice(freq,type='sine',filter=1000){let o=ac.createOscillator(),f=ac.createBiquadFilter(),g=ac.createGain();o.type=type;o.frequency.value=freq;f.type='lowpass';f.frequency.value=filter;g.gain.value=0;o.connect(f);f.connect(g);g.connect(master);o.start();return{o,g,f};}
+ audio={ac,master,base:voice(110,'sine',700),harm:voice(164.81,'triangle',1100),low:voice(55,'sine',180),pulse:voice(73.42,'triangle',280),high:voice(659.25,'sine',1800),air:voice(246.94,'sine',2200),beatTimer:null};
+}
+function set(v,val,time=.8){let now=audio.ac.currentTime;v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(val,now,time);}
+function applyState(s,force=false){if(!audio)return;if(s===last&&!force)return;last=s;currentState=s;let prof=profile;
+ let vals={base:0,harm:0,low:0,pulse:0,high:0,air:0},names='';
+ if(s==='exploration'){
+  if(prof==='mystery'){vals={base:.10,harm:.045,low:.008,pulse:0,high:0,air:.025};names='Soft drone · distant air · delicate harmony';}
+  if(prof==='adventure'){vals={base:.085,harm:.07,low:.012,pulse:0,high:.012,air:.025};names='Warm bed · open harmony · shimmer';}
+  if(prof==='action'){vals={base:.08,harm:.035,low:.035,pulse:.018,high:0,air:.008};names='Low rhythmic bed · restrained pulse';}
+  $('audioState').textContent='Exploration · open atmosphere';$('event').textContent='The forest is quiet';$('meter').style.width='18%';
+ }else if(s==='danger'){
+  if(prof==='mystery'){vals={base:.08,harm:.025,low:.055,pulse:.04,high:0,air:.008};}
+  if(prof==='adventure'){vals={base:.075,harm:.04,low:.045,pulse:.055,high:.008,air:.01};}
+  if(prof==='action'){vals={base:.065,harm:.025,low:.07,pulse:.09,high:.012,air:0};}
+  names='Low pulse · tension layer · narrowed atmosphere';$('audioState').textContent='Danger · tension building';$('event').textContent='The ancient gate is reacting';$('meter').style.width='82%';
+ }else if(s==='discovery'){
+  if(prof==='mystery'){vals={base:.08,harm:.07,low:.012,pulse:0,high:.045,air:.035};}
+  if(prof==='adventure'){vals={base:.075,harm:.09,low:.01,pulse:0,high:.055,air:.025};}
+  if(prof==='action'){vals={base:.075,harm:.065,low:.025,pulse:.012,high:.045,air:.01};}
+  names='Bright harmonic layer · crystal shimmer';$('audioState').textContent='Discovery · luminous harmony';$('event').textContent='A hidden light has awakened';$('meter').style.width='58%';
+ }else{
+  vals={base:.07,harm:.085,low:0,pulse:0,high:.065,air:.03};names='Resolved harmony · sparkling high layer';$('audioState').textContent='Victory · musical resolution';$('event').textContent='The light is yours';$('meter').style.width='100%';
+ }
+ Object.keys(vals).forEach(k=>set(audio[k],vals[k],s==='danger'?.32:.85));$('layers').textContent=names;
+}
+function update(){if(!running||won)return;let dx=0,dy=0;if(keys.ArrowUp||keys.w||keys.W)dy--;if(keys.ArrowDown||keys.s||keys.S)dy++;if(keys.ArrowLeft||keys.a||keys.A)dx--;if(keys.ArrowRight||keys.d||keys.D)dx++;if(dx&&dy){dx*=.707;dy*=.707}
+ p.x=Math.max(22,Math.min(W-22,p.x+dx*3.1));p.y=Math.max(22,Math.min(H-22,p.y+dy*3.1));
+ let dg=Math.hypot(p.x-gate.x,p.y-gate.y),dr=Math.hypot(p.x-crystal.x,p.y-crystal.y);
+ if(dr<34){won=true;running=false;applyState('victory');$('end').classList.remove('hidden');}
+ else applyState(dg<gate.r+42?'danger':'exploration');
+ requestAnimationFrame(update);
+}
+function begin(){ $('intro').classList.add('hidden');$('end').classList.add('hidden');p={x:125,y:405};won=false;running=true;last='';if(!audio)makeAudio();if(audio)audio.ac.resume().then(()=>applyState('exploration',true));update();}
+document.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys[e.key]=true;});document.addEventListener('keyup',e=>keys[e.key]=false);
+c.addEventListener('pointerdown',e=>{if(!running)return;let r=c.getBoundingClientRect();let tx=(e.clientX-r.left)/r.width*W,ty=(e.clientY-r.top)/r.height*H;p.x+=(tx-p.x)*.18;p.y+=(ty-p.y)*.18;});
+$('start').onclick=begin;$('replay').onclick=begin;$('reset').onclick=()=>{running=false;won=false;p={x:125,y:405};$('end').classList.add('hidden');$('intro').classList.remove('hidden');last='';};$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'Unmute sound':'Mute sound';if(audio)audio.master.gain.setTargetAtTime(muted?0:.5,audio.ac.currentTime,.08);};
+draw();
+})();
+</script></body></html>
