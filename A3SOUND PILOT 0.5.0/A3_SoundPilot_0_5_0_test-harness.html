@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A3 SoundPilot 0.5.0 — Game Integration Layer</title>
+<style>
+:root{color-scheme:dark;font-family:Arial,sans-serif}body{margin:0;background:#101914;color:#edf4ee;padding:22px}
+main{max-width:780px;margin:auto}h1{font-size:25px;margin-bottom:4px}.muted{color:#a9b9ae}
+.panel{background:#1b2921;border:1px solid #35483b;border-radius:14px;padding:16px;margin:14px 0}
+button,select{background:#dce9df;color:#152219;border:0;border-radius:9px;padding:11px 14px;font-weight:700;margin:4px;cursor:pointer}
+button.secondary{background:#34483a;color:#edf4ee}button:disabled{opacity:.45}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:7px}
+.status{padding:10px;border-radius:9px;background:#25382b;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111b15;padding:12px;border-radius:9px;color:#d4e5d8}
+small{color:#b4c5b8}label{display:block;margin:10px 0 4px}
+</style>
+</head>
+<body><main>
+<h1>A3 SoundPilot 0.5.0</h1>
+<div class="muted">GAME EVENT → INTEGRATION BRIDGE → SDK → AUDIO ENGINE</div>
+
+<div class="panel">
+<h3>1. Initialize</h3>
+<button id="start">Start Audio & Connect</button>
+<div id="status" class="status">Ready. Start audio to initialize the engine, SDK and game bridge.</div>
+</div>
+
+<div class="panel">
+<h3>2. Simulate events from a game</h3>
+<div class="grid">
+<button data-game-event="location_changed">Location Changed</button>
+<button data-game-event="area_discovered">Area Discovered</button>
+<button data-game-event="danger_detected">Danger Detected</button>
+<button data-game-event="combat_started">Combat Started</button>
+<button data-game-event="combat_ended">Combat Ended</button>
+<button data-game-event="victory">Victory</button>
+<button data-game-event="player_idle">Player Idle</button>
+<button data-game-event="object_interacted">Object Interacted</button>
+</div>
+<div id="last" class="status">No game events sent.</div>
+</div>
+
+<div class="panel">
+<h3>3. Integration contract</h3>
+<p class="muted">A game sends a semantic event. The bridge normalizes it and forwards it to the SDK.</p>
+<pre>const result = gameBridge.send("danger_detected", {
+  source: "my-game",
+  context: {
+    level: "forest",
+    intensity: 0.8
+  }
+});</pre>
+<div class="muted">Supported event names:</div>
+<div id="supported" class="status">Loading…</div>
+</div>
+
+<div class="panel">
+<h3>4. Event trace</h3>
+<div id="trace" class="status">Waiting for connection.</div>
+</div>
+<small>0.5.0 provides a JavaScript/browser bridge and a documented integration contract. Native Unity and Unreal plugins are separate future deliverables.</small>
+</main>
+<script src="a3-soundpilot-audio.js"></script>
+<script src="a3-soundpilot-sdk.js"></script>
+<script src="a3-soundpilot-game-bridge.js"></script>
+<script>
+(function(){
+"use strict";
+let audio=null, sdk=null, gameBridge=null;
+const status=document.getElementById("status");
+const last=document.getElementById("last");
+const trace=document.getElementById("trace");
+function initialize(){
+  if(!window.A3SoundPilotAudio) throw new Error("Audio engine module did not load.");
+  if(!window.A3SoundPilotSDK) throw new Error("SDK module did not load.");
+  if(!window.A3SoundPilotGameBridge) throw new Error("Game integration bridge did not load.");
+  audio=window.A3SoundPilotAudio.create();
+  sdk=window.A3SoundPilotSDK.create();
+  sdk.attachAudioEngine(audio);
+  gameBridge=window.A3SoundPilotGameBridge.create({sdk:sdk});
+  gameBridge.onResponse(function(response){
+    const p=response.packet;
+    trace.textContent="Sequence: "+p.sequence+
+      "\nSource: "+p.source+
+      "\nGame event: "+p.gameEvent+
+      "\nSDK event: "+response.sdkEvent+
+      "\nAudio result: "+(response.result.response ? response.result.response.scene : response.result.error);
+  });
+  document.getElementById("supported").textContent=gameBridge.getSupportedEvents().join(", ");
+}
+document.getElementById("start").addEventListener("click",async function(){
+  try{
+    if(!gameBridge) initialize();
+    await audio.start();
+    status.textContent="Connected: Game Bridge → SDK → Audio Engine. Send a game event.";
+    this.disabled=true;
+  }catch(e){status.textContent="INTEGRATION ERROR: "+(e.message||String(e));}
+});
+document.querySelectorAll("[data-game-event]").forEach(function(button){
+  button.addEventListener("click",function(){
+    if(!gameBridge){last.textContent="Start Audio & Connect first.";return;}
+    const name=this.dataset.gameEvent;
+    const result=gameBridge.send(name,{source:"soundpilot-demo-game",context:{scene:"forest",profile:"Adventure"}});
+    if(!result.ok){last.textContent="EVENT ERROR: "+result.result.error;return;}
+    last.textContent="Game sent '"+name+"' → SDK '"+result.sdkEvent+"' → audio scene '"+result.result.response.scene+"'.";
+  });
+});
+})();
+</script>
+</body></html>
