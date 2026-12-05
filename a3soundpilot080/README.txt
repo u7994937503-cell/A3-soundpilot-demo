@@ -1,7 +1,7 @@
 A3 SoundPilot 0.8.0
 Adaptive Audio Runtime — Engine Voice Host foundation
 
-Status: implementation candidate. Engine Voice Host and procedural oscillator/noise voices implemented. Automated Voice Host and 0.7.0 regression tests passed. Manual browser validation pending.
+Status: validated implementation candidate (5 December 2026). Engine Voice Host and procedural oscillator/noise voices implemented. Automated Voice Host and 0.7.0 regression tests passed. The user confirmed successful manual Chrome validation of the 0.8.0 harness. This validates the Engine Voice Host increment; it does not mark the full 0.8.0 Adaptive Audio Runtime complete.
 
 Purpose:
 Introduce the first adaptive-source runtime capability while preserving the 0.7.0 persistent context, overlays, event behavior, three-channel mixer and Orchestrator policy.
@@ -32,4 +32,5 @@ Validation:
 - Node.js Voice Host smoke test passed: API availability and stability, input validation, oscillator/noise creation, idempotent start, gain updates, duplicate-ID protection, fade-stop lifecycle, disposal and state notifications.
 - Node.js regression test passed with the 0.7.0 Orchestrator: startup mix, Mystery baseline, Combat ducking, Danger priority, base-context changes during overlays, Danger expiry, restoration, effects protection and invalid-level validation.
 - JavaScript syntax checks passed for engine, orchestrator and both Node test files.
-- Manual browser validation has not yet been completed. Do not treat this candidate as a completed release until the 0.8.0 harness has been tested in Chrome and the result recorded.
+- Manual Chrome validation was confirmed by the user on 5 December 2026: the tested functions behaved as described, including return to the persistent base context after temporary responses. This is a user-reported test result, not an independently observed browser session.
+- Candidate status: Engine Voice Host increment validated. The complete 0.8.0 runtime remains in progress; Source Manager, declarative Audio Plan, and legacy one-shot cue migration are not implemented yet.
