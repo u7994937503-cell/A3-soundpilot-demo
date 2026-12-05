@@ -1,7 +1,7 @@
 A3 SoundPilot 0.7.0
 Audio Orchestration Core
 
-Status: implementation candidate; automated mock-engine checks passed; manual browser validation pending.
+Status: 0.7.0 candidate uploaded to GitHub; automated mock-engine checks and manual Chrome validation completed successfully.
 
 Purpose:
 Introduce a separate Audio Orchestrator as the single runtime authority for music, environment, and effects channel levels, while preserving the 0.6.0 persistent context and temporary overlay behavior.
@@ -30,5 +30,5 @@ Compatibility:
 Validation status:
 - Node.js mock-Web-Audio test passed: startup baseline, scene baseline, Combat ducking, Danger priority, base-context change during overlays, Danger expiry preserving Combat, restoration, effects protection, and invalid-level validation.
 - JavaScript syntax checks passed for the engine, orchestrator, and harness inline script.
-- The HTML harness has not yet been manually exercised in the user's Chrome browser.
-Do not treat this candidate as a completed release until manual browser validation is run and recorded.
+- Manual Chrome validation completed on 5 December 2026: the tested scenarios behaved as expected, including Danger expiry preserving Combat and restoration to the current persistent base scene after Combat Ended.
+- Combined validation: automated Node.js smoke test, JavaScript syntax checks, and user-confirmed manual Chrome testing passed.
