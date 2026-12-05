@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A3 SoundPilot 0.7.0 — Audio Orchestration Test</title>
+<style>
+:root{color-scheme:dark;font-family:Arial,sans-serif;background:#10151c;color:#edf2f7}*{box-sizing:border-box}body{margin:0;padding:22px}main{max-width:980px;margin:auto}h1{font-size:25px;margin-bottom:5px}.sub,.muted,small{color:#9eacbd}.panel{background:#1b2531;border:1px solid #354354;border-radius:12px;padding:17px;margin:15px 0}h2{font-size:17px;margin-top:0}.buttons{display:flex;flex-wrap:wrap;gap:8px}button,select{border:1px solid #50647b;border-radius:8px;background:#29394b;color:white;padding:10px 13px;cursor:pointer;font-size:14px}button:hover{background:#3a526d}.primary{background:#176b58}.danger{background:#773a42}.discovery{background:#65532d}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.tile{background:#111a24;border-radius:9px;padding:13px}.tile small{display:block;margin-bottom:7px}.value{font-size:19px;font-weight:bold}#trace{max-height:250px;overflow:auto;font:12px/1.6 monospace}.trace-item{border-bottom:1px solid #354354;padding:5px 0}#message{min-height:20px;color:#8ed6b9}
+</style>
+</head>
+<body><main>
+<h1>A3 SoundPilot 0.7.0</h1><p class="sub">Audio Orchestration Core — local browser test harness</p>
+<section class="panel"><h2>1. Audio</h2><div class="buttons"><button id="start" class="primary">Start Audio</button><button id="reset">Reset Test</button></div><p id="message">Audio engine not started.</p></section>
+<section class="panel"><h2>2. World Context</h2><div class="buttons"><select id="location"><option value="ruins">Mysterious Ruins</option><option value="forest">Forest</option><option value="adventure">Adventure</option><option value="action">Action Zone</option></select><button id="setLocation">Set Location</button><select id="profile"><option>Adventure</option><option>Mystery</option><option>Action</option></select><button id="setProfile">Set Profile</button></div></section>
+<section class="panel"><h2>3. Live Orchestration State</h2><div class="grid"><div class="tile"><small>Persistent Base</small><div class="value" id="base">Exploration</div></div><div class="tile"><small>Effective Scene</small><div class="value" id="scene">Exploration</div></div><div class="tile"><small>Active Overlays</small><div class="value" id="overlays">None</div></div><div class="tile"><small>Mix Priority</small><div class="value" id="priority">None</div></div></div></section>
+<section class="panel"><h2>4. Calculated Channel Levels</h2><div class="grid"><div class="tile"><small>Music</small><div class="value" id="music">—</div></div><div class="tile"><small>Environment</small><div class="value" id="environment">—</div></div><div class="tile"><small>Effects</small><div class="value" id="effects">—</div></div></div><p class="muted">Values are target channel levels (0–100%), not measured acoustic loudness.</p></section>
+<section class="panel"><h2>5. Game Events</h2><div class="buttons"><button class="danger" data-event="COMBAT_STARTED">Combat Started</button><button class="danger" data-event="COMBAT_ENDED">Combat Ended</button><button class="danger" data-event="DANGER_DETECTED">Danger Detected</button><button class="primary" data-event="VICTORY">Victory</button><button class="discovery" data-event="AREA_DISCOVERED">Area Discovered</button><button class="discovery" data-event="OBJECT_INTERACTED">Object Interacted</button></div></section>
+<section class="panel"><h2>6. Event Trace</h2><div id="trace" class="muted">No events recorded.</div></section>
+</main>
+<script src="a3-soundpilot-audio.js"></script><script src="a3-soundpilot-orchestrator.js"></script>
+<script>
+(function(){"use strict";
+const engine=window.A3SoundPilotAudio.create({dangerDuration:4500});
+const orchestrator=window.A3SoundPilotOrchestrator.create({engine:engine});
+const $=id=>document.getElementById(id);const trace=[];
+function record(label){const state=engine.getState(),mix=orchestrator.getMixState();trace.unshift({time:new Date().toLocaleTimeString(),label,base:state.baseContext.scene,scene:state.scene,overlays:state.overlays.map(x=>x.key).join(", ")||"None",priority:mix.priority});if(trace.length>30)trace.pop();renderTrace();}
+function renderTrace(){$("trace").innerHTML=trace.length?trace.map(x=>`<div class="trace-item">[${x.time}] <b>${x.label}</b><br>Base: ${x.base} | Scene: ${x.scene} | Overlays: ${x.overlays} | Priority: ${x.priority}</div>`).join(""):"No events recorded.";}
+function render(){const s=engine.getState(),m=orchestrator.getMixState();$("base").textContent=s.baseContext.scene;$("scene").textContent=s.scene;$("overlays").textContent=s.overlays.map(x=>x.key).join(", ")||"None";$("priority").textContent=m.priority;["music","environment","effects"].forEach(k=>$(k).textContent=Math.round(m.levels[k]*100)+"%");}
+async function start(){try{await orchestrator.start();$("message").textContent="Audio engine and Orchestrator started.";render();record("START_AUDIO");}catch(e){$("message").textContent=e.message;}}
+$("start").addEventListener("click",start);$("reset").addEventListener("click",()=>window.location.reload());
+$("setLocation").addEventListener("click",()=>{const v=$("location").value;const map={ruins:{location:"Mysterious Ruins",audioScene:"Mystery"},forest:{location:"Forest",audioScene:"Exploration"},adventure:{location:"Adventure Zone",audioScene:"Adventure"},action:{location:"Action Zone",audioScene:"Action"}};engine.setContext(map[v]);render();record("LOCATION_CHANGED: "+map[v].location);$("message").textContent="World context updated.";});
+$("setProfile").addEventListener("click",()=>{engine.setProfile($("profile").value);render();record("PROFILE_CHANGED: "+$("profile").value);});
+document.querySelectorAll("[data-event]").forEach(b=>b.addEventListener("click",()=>{try{orchestrator.handleEvent({type:b.dataset.event,payload:{context:{}},timestamp:Date.now()});render();record(b.dataset.event);$("message").textContent="Event processed: "+b.dataset.event;}catch(e){$("message").textContent=e.message;}}));
+engine.onStateChange(()=>render());render();window.setInterval(render,250);
+})();
+</script></body></html>
