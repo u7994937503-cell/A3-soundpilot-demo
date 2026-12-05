@@ -27,4 +27,4 @@ Scope:
 These tests validate the scenarios listed above. They do not constitute exhaustive validation of every possible event sequence.
 
 Note:
-The 0.6.0 files are being prepared for repository upload. This README does not claim that the release files have already been uploaded or published.
+The 0.6.0 files are committed to the repository on the main branch. The browser test harness was tested locally in Chrome; this does not mean the harness is deployed as a live GitHub Pages demo.
