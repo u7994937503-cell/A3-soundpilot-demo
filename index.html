@@ -9,7 +9,7 @@
 :root{color-scheme:dark;--bg:#10251f;--panel:#1b3931;--panel2:#23473e;--cream:#eee8d8;--muted:#b9c9bd;--accent:#b9d5c5;--line:#49675b}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at 50% 0%,#31584b 0,#172f28 42%,#0d1d19 100%);color:var(--cream);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
-main{width:min(920px,100%);margin:auto;padding:36px 22px 56px}
+main{width:min(1280px,100%);margin:auto;padding:36px clamp(18px,3vw,42px) 56px}
 header{text-align:center;padding:24px 0 30px}
 .eyebrow{letter-spacing:.24em;text-transform:uppercase;font-size:.72rem;color:var(--accent)}
 h1{font-family:Georgia,serif;font-weight:400;letter-spacing:.12em;font-size:clamp(2rem,7vw,4rem);margin:14px 0 8px}
@@ -23,7 +23,7 @@ button{font:inherit;cursor:pointer}
 .env span{display:block;font-size:.78rem;opacity:.8;margin-top:3px}
 h2{font:400 1.45rem Georgia,serif;margin:0 0 6px}
 .description{color:var(--muted);margin:0 0 18px;font-size:.94rem}
-.ocean-visual{position:relative;overflow:hidden;height:190px;margin:20px 0 22px;border:1px solid #496f62;border-radius:18px;background:#173a35;box-shadow:inset 0 0 38px #071a1880}\n.ocean-visual canvas{display:block;width:100%;height:100%}\n.visual-caption{position:absolute;left:14px;bottom:10px;color:#d4e5d8aa;font:italic .78rem Georgia,serif;pointer-events:none}\n.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.ocean-visual{position:relative;overflow:hidden;width:100%;height:clamp(280px,38vw,480px);min-height:280px;margin:20px 0 22px;border:1px solid #496f62;border-radius:18px;background:#173a35;box-shadow:inset 0 0 38px #071a1880}\n.ocean-visual canvas{display:block;width:100%;height:100%}\n.visual-caption{position:absolute;left:14px;bottom:10px;color:#d4e5d8aa;font:italic .78rem Georgia,serif;pointer-events:none}\n.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .control{background:#10271f99;border:1px solid #3c5d50;border-radius:15px;padding:14px}
 .control label{display:flex;justify-content:space-between;gap:8px;font-size:.9rem}
 .control output{color:var(--accent);font-variant-numeric:tabular-nums}
@@ -35,7 +35,7 @@ input[type=range]{width:100%;accent-color:#c5ddca;margin:15px 0 4px}
 .status{color:var(--muted);font-size:.85rem;text-align:center;min-height:1.5em;margin-top:12px}
 .note{text-align:center;color:#aebfb2;font-size:.82rem;margin:26px auto 0;max-width:620px}
 footer{text-align:center;color:#9eb3a4;font-size:.75rem;letter-spacing:.15em;margin-top:32px}
-@media(max-width:620px){main{padding:18px 14px 40px}.panel{padding:17px}.controls{grid-template-columns:1fr}.envs{gap:7px}.env{font-size:.88rem;padding:11px 5px}}
+@media(max-width:620px){main{width:100%;padding:18px 14px 40px}.panel{padding:17px}.ocean-visual{height:clamp(220px,62vw,340px);min-height:220px}.controls{grid-template-columns:1fr}.envs{gap:7px}.env{font-size:.88rem;padding:11px 5px}}
 </style>
 </head>
 <body>
