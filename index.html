@@ -73,7 +73,7 @@ surface:{title:"Surface",description:"A wide, open space shaped by waves, wind a
 coast:{title:"Coast",description:"The meeting place of water and land, with a gentle shore and living air.",items:[["Shore waves","shore",58],["Sea breeze","breeze",35],["Coastal life","life",22]]},
 underwater:{title:"Underwater",description:"Move beneath the surface into depth, slow currents and subtle signs of life.",items:[["Depth","depth",66],["Currents","current",48],["Life","life",30]]}
 };
-let mode="surface",ctx=null,master=null,nodes=[],playing=false,values={},stopTimer=null,lifeLfoDepth=null;
+let mode="surface",ctx=null,master=null,nodes=[],playing=false,values={},stopTimer=null,lifeLfoDepth=null,lifeLfoFastDepthA=null,lifeLfoFastDepthB=null;
 const controls=document.getElementById("controls"),status=document.getElementById("status"),playButton=document.getElementById("playButton");
 function buildControls(){
 const p=presets[mode];document.getElementById("modeTitle").textContent=p.title;document.getElementById("modeDescription").textContent=p.description;controls.innerHTML="";
@@ -104,6 +104,10 @@ makeNoise("pink",900);makeNoise("brown",180);makeNoise("pink",2600);makeTone(118
 const pulse=makeTone(72);pulse.gain.gain.value=0;
 const lifeLfo=ctx.createOscillator();lifeLfo.type="sine";lifeLfo.frequency.value=.17;
 lifeLfoDepth=ctx.createGain();lifeLfoDepth.gain.value=0;lifeLfo.connect(lifeLfoDepth).connect(pulse.gain.gain);lifeLfo.start();
+const lifeFastA=ctx.createOscillator();lifeFastA.type="sine";lifeFastA.frequency.value=.71;
+lifeLfoFastDepthA=ctx.createGain();lifeLfoFastDepthA.gain.value=0;lifeFastA.connect(lifeLfoFastDepthA).connect(pulse.gain.gain);lifeFastA.start(ctx.currentTime+.19);
+const lifeFastB=ctx.createOscillator();lifeFastB.type="sine";lifeFastB.frequency.value=1.09;
+lifeLfoFastDepthB=ctx.createGain();lifeLfoFastDepthB.gain.value=0;lifeFastB.connect(lifeLfoFastDepthB).connect(pulse.gain.gain);lifeFastB.start(ctx.currentTime+.63);
 nodes.push({pulse:true,gain:pulse,key:"pulse"});
 }
 function applyMix(){
@@ -116,8 +120,10 @@ if(mode==="coast"){if(n.key==="pink-900")amount=v.shore*.13;if(n.key==="brown-18
 if(mode==="underwater"){if(n.key==="brown-180")amount=v.depth*.12;if(n.key==="pink-900")amount=v.current*.07;if(n.key==="pink-2600")amount=v.life*.025;if(n.key==="tone-118")amount=v.depth*.018;if(n.key==="tone-174")amount=v.current*.012;if(n.key==="pulse")amount=v.life*.018}
 if(n.gain)n.gain.gain.setTargetAtTime(n.key==="pulse"?v.life*.014:amount,t,.25)});
 if(lifeLfoDepth)lifeLfoDepth.gain.setTargetAtTime(v.life*.010,t,.35);
+if(lifeLfoFastDepthA)lifeLfoFastDepthA.gain.setTargetAtTime(v.life*.0028,t,.22);
+if(lifeLfoFastDepthB)lifeLfoFastDepthB.gain.setTargetAtTime(v.life*.0021,t,.28);
 }
-function stopAudio(){if(!ctx)return;const closingCtx=ctx;const t=ctx.currentTime;master.gain.setTargetAtTime(0,t,.2);stopTimer=setTimeout(()=>{if(ctx===closingCtx){closingCtx.close();ctx=null;master=null;nodes=[];lifeLfoDepth=null}stopTimer=null},350);playing=false;playButton.textContent="Begin listening";status.textContent="Sound paused. Your layer settings are kept."}
+function stopAudio(){if(!ctx)return;const closingCtx=ctx;const t=ctx.currentTime;master.gain.setTargetAtTime(0,t,.2);stopTimer=setTimeout(()=>{if(ctx===closingCtx){closingCtx.close();ctx=null;master=null;nodes=[];lifeLfoDepth=null;lifeLfoFastDepthA=null;lifeLfoFastDepthB=null}stopTimer=null},350);playing=false;playButton.textContent="Begin listening";status.textContent="Sound paused. Your layer settings are kept."}
 playButton.addEventListener("click",async()=>{if(playing){stopAudio();return}try{startAudio();await ctx.resume();master.gain.setTargetAtTime(.62,ctx.currentTime,.35);playing=true;playButton.textContent="Pause listening";status.textContent="Listening to "+presets[mode].title+". Adjust the layers to shape the sound.";applyMix()}catch(e){status.textContent="Audio could not start in this browser. Please try again."}});
 document.getElementById("resetButton").addEventListener("click",()=>{presets[mode].items.forEach(([l,k,n])=>values[mode+"-"+k]=n);buildControls();status.textContent="The "+presets[mode].title.toLowerCase()+" layers have been reset."});
 document.querySelectorAll(".env").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.mode;buildControls();if(playing)status.textContent="Now listening to "+presets[mode].title+". Shape the layers below."}));
