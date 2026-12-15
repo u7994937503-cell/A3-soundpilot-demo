@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071c20">
+<title>OCEAN IN MOTION — FORMA STUDIO</title>
+<style>
+:root{color-scheme:dark;--ink:#e9f1e9;--muted:#a9c0b9;--glass:rgba(226,241,231,.09);--line:rgba(226,241,231,.17);--accent:#a9d6c6}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 Georgia,serif;background:radial-gradient(ellipse at 50% 110%,#174b50 0,#0a292f 42%,#06171d 100%);overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.22;background:repeating-linear-gradient(175deg,transparent 0 42px,rgba(191,225,214,.09) 43px,transparent 44px 85px);animation:drift 22s linear infinite}
+@keyframes drift{to{transform:translateY(85px)}}main{width:min(920px,92vw);margin:auto;padding:64px 0 52px}.eyebrow{font:11px/1.4 Arial,sans-serif;letter-spacing:.28em;color:var(--accent);text-transform:uppercase;text-align:center}h1{text-align:center;font-size:clamp(38px,8vw,72px);font-weight:400;letter-spacing:.1em;margin:12px 0 4px} .intro{text-align:center;color:var(--muted);font-style:italic;margin:0 auto 34px;max-width:560px}
+.panel{border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);border-radius:22px;padding:clamp(18px,4vw,32px);box-shadow:0 20px 70px #0003}
+.envs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:26px}.env{border:1px solid var(--line);border-radius:14px;background:#ffffff08;color:var(--ink);padding:13px 8px;cursor:pointer;font:12px Arial,sans-serif;letter-spacing:.16em}.env[aria-pressed=true]{background:#b4d9cc24;border-color:#b4d9cc99;color:#dff7eb}.env small{display:block;color:var(--muted);font:italic 12px Georgia;margin-top:5px;letter-spacing:0}
+h2{font-size:23px;font-weight:400;margin:0 0 4px}.sub{color:var(--muted);font-size:14px;margin:0 0 22px}.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.control label{display:flex;justify-content:space-between;gap:8px;font:12px Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase}.control output{color:var(--accent);font-variant-numeric:tabular-nums}input[type=range]{width:100%;accent-color:#a9d6c6;margin-top:15px}.actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:28px}.action{border:1px solid var(--line);border-radius:99px;padding:12px 22px;background:#c1e1d51c;color:var(--ink);cursor:pointer;font:12px Arial,sans-serif;letter-spacing:.16em}.action.primary{background:#b9ddcf;color:#092329;border-color:#b9ddcf}.hint{text-align:center;color:var(--muted);font-size:13px;margin:18px 0 0}.footer{text-align:center;color:#8da9a2;font:10px Arial,sans-serif;letter-spacing:.2em;margin-top:34px}
+@media(max-width:620px){main{padding-top:42px}.controls{grid-template-columns:1fr;gap:14px}.control{padding:10px 0;border-bottom:1px solid var(--line)}.env{font-size:10px}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">FORMA STUDIO · SOUND EXPERIMENT</div>
+<h1>OCEAN IN MOTION</h1>
+<p class="intro">An ever-changing world of sound, light and movement.</p>
+<section class="panel" aria-label="Interactive ocean soundscape">
+<div class="envs" role="group" aria-label="Choose an environment">
+<button class="env" data-mode="surface" aria-pressed="true">SURFACE<small>Open water</small></button>
+<button class="env" data-mode="coast" aria-pressed="false">COAST<small>Where land meets sea</small></button>
+<button class="env" data-mode="underwater" aria-pressed="false">UNDERWATER<small>A living world below</small></button>
+</div>
+<h2 id="modeTitle">Surface</h2><p class="sub" id="modeDesc">The open water breathes beneath the wind and sky.</p>
+<div class="controls" id="controls"></div>
+<div class="actions"><button class="action primary" id="play">BEGIN LISTENING</button><button class="action" id="reset">RESET MIX</button></div>
+<p class="hint" id="hint">Use the sliders to shape your own ocean. Headphones recommended.</p>
+</section>
+<div class="footer">A SMALL WORLD, MADE OF MOVEMENT · FORMA STUDIO</div>
+</main>
+<script>
+(()=>{
+const presets={
+surface:{title:"Surface",desc:"The open water breathes beneath the wind and sky.",names:["Waves","Wind","Birds"],values:[62,38,24]},
+coast:{title:"Coast",desc:"A meeting place of moving water, air and distant life.",names:["Shore waves","Sea breeze","Coastal life"],values:[58,34,28]},
+underwater:{title:"Underwater",desc:"A living world beneath the surface — quiet, moving and full of subtle pulses.",names:["Depth","Currents","Life"],values:[72,48,34]}
+};
+let mode="surface",ctx=null,master=null,nodes=[],playing=false;
+const controls=document.getElementById("controls"),play=document.getElementById("play");
+function build(){controls.innerHTML="";presets[mode].names.forEach((name,i)=>{const wrap=document.createElement("div");wrap.className="control";const label=document.createElement("label");label.innerHTML='<span>'+name+'</span><output>'+presets[mode].values[i]+'</output>';const range=document.createElement("input");range.type="range";range.min=0;range.max=100;range.value=presets[mode].values[i];range.setAttribute("aria-label",name);range.addEventListener("input",()=>{presets[mode].values[i]=+range.value;label.querySelector("output").value=range.value;label.querySelector("output").textContent=range.value;updateGains()});wrap.append(label,range);controls.append(wrap)});document.getElementById("modeTitle").textContent=presets[mode].title;document.getElementById("modeDesc").textContent=presets[mode].desc;document.querySelectorAll(".env").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)))}
+function tone(freq,type="sine",gain=.04){const osc=ctx.createOscillator(),g=ctx.createGain();osc.type=type;osc.frequency.value=freq;g.gain.value=0;osc.connect(g);g.connect(master);osc.start();nodes.push({osc,g,base:gain})}
+function noise(gain=.03,cutoff=900){const size=2*ctx.sampleRate,buffer=ctx.createBuffer(1,size,ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<size;i++)data[i]=Math.random()*2-1;const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=buffer;src.loop=true;filter.type="lowpass";filter.frequency.value=cutoff;g.gain.value=0;src.connect(filter);filter.connect(g);g.connect(master);src.start();nodes.push({osc:src,g,base:gain})}
+function start(){if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=.7;master.connect(ctx.destination);noise(.07,mode==="underwater"?420:1200);noise(.025,2600);tone(55,"sine",.025);tone(82,"triangle",.012);tone(220,"sine",.008);tone(330,"sine",.005)}ctx.resume();nodes.forEach((n,i)=>{const v=presets[mode].values[i%3]/100;n.g.gain.setTargetAtTime(n.base*v,ctx.currentTime,.7)});playing=true;play.textContent="PAUSE LISTENING";document.getElementById("hint").textContent="The mix is active. Change environments and adjust the layers as you listen."}
+function updateGains(){if(!ctx||!playing)return;nodes.forEach((n,i)=>n.g.gain.setTargetAtTime(n.base*(presets[mode].values[i%3]/100),ctx.currentTime,.35))}
+function stop(){if(ctx&&playing){master.gain.setTargetAtTime(0,ctx.currentTime,.15);playing=false;play.textContent="RESUME LISTENING";document.getElementById("hint").textContent="Your mix is paused."}}
+document.querySelectorAll(".env").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.mode;build();if(ctx&&playing)updateGains()}));
+play.addEventListener("click",()=>{if(!playing){if(ctx)master.gain.setTargetAtTime(.7,ctx.currentTime,.4);start()}else stop()});
+document.getElementById("reset").addEventListener("click",()=>{presets[mode].values=[62,38,24];if(mode==="coast")presets[mode].values=[58,34,28];if(mode==="underwater")presets[mode].values=[72,48,34];build();updateGains()});
+build();
+})();
+</script></body></html>
