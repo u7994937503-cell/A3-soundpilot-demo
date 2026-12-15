@@ -1,0 +1,263 @@
+import { SoundPilotEngine } from "./sound-engine.js";
+
+const presets = {
+  surface: {
+    title: "Surface",
+    description: "A wide, open space shaped by waves, wind and distant birds.",
+    items: [["Waves", "wave", 62], ["Wind", "wind", 38], ["Birds", "birds", 24]],
+  },
+  coast: {
+    title: "Coast",
+    description: "The meeting place of water and land, with a gentle shore and living air.",
+    items: [["Shore waves", "shore", 58], ["Sea breeze", "breeze", 35], ["Coastal life", "life", 22]],
+  },
+  underwater: {
+    title: "Underwater",
+    description: "Move beneath the surface into depth, slow currents and subtle signs of life.",
+    items: [["Depth", "depth", 66], ["Currents", "current", 48], ["Life", "life", 30]],
+  },
+};
+
+const engine = new SoundPilotEngine();
+let mode = "surface";
+let playing = false;
+let values = {};
+
+const oceanCanvas = document.getElementById("oceanCanvas");
+const visualCaption = document.getElementById("visualCaption");
+const visualCtx = oceanCanvas.getContext("2d");
+const controls = document.getElementById("controls");
+const status = document.getElementById("status");
+const playButton = document.getElementById("playButton");
+
+let visualWidth = 0;
+let visualHeight = 0;
+
+function resizeOcean() {
+  const rect = oceanCanvas.getBoundingClientRect();
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  visualWidth = rect.width;
+  visualHeight = rect.height;
+  oceanCanvas.width = Math.round(rect.width * pixelRatio);
+  oceanCanvas.height = Math.round(rect.height * pixelRatio);
+  visualCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+}
+
+window.addEventListener("resize", resizeOcean);
+if ("ResizeObserver" in window) {
+  new ResizeObserver(resizeOcean).observe(oceanCanvas.parentElement);
+}
+resizeOcean();
+
+function drawOcean() {
+  const width = visualWidth;
+  const height = visualHeight;
+  if (!width || !height) {
+    requestAnimationFrame(drawOcean);
+    return;
+  }
+
+  const time = playing ? performance.now() / 1000 : 0;
+  const mix = {};
+  presets[mode].items.forEach(([, key, initial]) => {
+    mix[key] = (values[`${mode}-${key}`] ?? initial) / 100;
+  });
+
+  const context = visualCtx;
+  context.clearRect(0, 0, width, height);
+  const gradient = context.createLinearGradient(0, 0, 0, height);
+
+  if (mode === "underwater") {
+    gradient.addColorStop(0, "#24534f");
+    gradient.addColorStop(0.55, "#153d3d");
+    gradient.addColorStop(1, "#0a2429");
+  } else if (mode === "coast") {
+    gradient.addColorStop(0, "#548071");
+    gradient.addColorStop(0.5, "#28645c");
+    gradient.addColorStop(1, "#153b39");
+  } else {
+    gradient.addColorStop(0, "#477a70");
+    gradient.addColorStop(0.55, "#24584f");
+    gradient.addColorStop(1, "#143a35");
+  }
+
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, width, height);
+
+  if (mode !== "underwater") {
+    const strength = mode === "surface" ? mix.wave : mix.shore;
+    for (let j = 0; j < 5; j++) {
+      const base = height * (0.38 + j * 0.105);
+      const amplitude = 4 + strength * 10 + j * 1.5;
+      const phase = time * (0.55 + j * 0.09) + j * 1.7;
+      context.beginPath();
+      for (let x = 0; x <= width; x += 4) {
+        const y = base
+          + Math.sin(x * 0.012 + phase) * amplitude
+          + Math.sin(x * 0.025 - phase * 0.7) * amplitude * 0.32;
+        if (x === 0) context.moveTo(x, y);
+        else context.lineTo(x, y);
+      }
+      context.strokeStyle = `rgba(210,235,220,${0.10 + strength * 0.13 - j * 0.012})`;
+      context.lineWidth = 1.2 + j * 0.25;
+      context.stroke();
+    }
+
+    if (mode === "coast") {
+      for (let i = 0; i < 24; i++) {
+        const x = ((i * 73 + time * 9) % (width + 30)) - 15;
+        const y = height * 0.23 + (i % 5) * 7;
+        context.fillStyle = "rgba(231,239,215,.18)";
+        context.fillRect(x, y, 1.5, 1.5);
+      }
+    } else {
+      for (let i = 0; i < 3; i++) {
+        context.beginPath();
+        context.arc(width * (0.18 + i * 0.31) + Math.sin(time * 0.3 + i) * 8, height * (0.2 + i * 0.08), 1.3, 0, Math.PI * 2);
+        context.fillStyle = "rgba(239,246,225,.55)";
+        context.fill();
+      }
+    }
+  } else {
+    const current = mix.current || 0;
+    const life = mix.life || 0;
+
+    for (let j = 0; j < 7; j++) {
+      const y = height * (0.2 + j * 0.105);
+      const phase = time * (0.25 + j * 0.025) + j * 1.3;
+      context.beginPath();
+      for (let x = 0; x <= width; x += 4) {
+        const drift = Math.sin(x * 0.009 + phase) * (5 + current * 13);
+        const ripple = Math.sin(x * 0.021 - phase * 1.7) * 2.5;
+        const lineY = y + drift + ripple;
+        if (x === 0) context.moveTo(x, lineY);
+        else context.lineTo(x, lineY);
+      }
+      context.strokeStyle = `rgba(170,220,207,${0.08 + current * 0.13})`;
+      context.lineWidth = 1.1;
+      context.stroke();
+    }
+
+    for (let i = 0; i < 22; i++) {
+      const speed = 0.12 + (i % 5) * 0.035;
+      const x = (i * 47 + Math.sin(time * speed + i) * 9 + width * 0.02) % width;
+      const y = (((i * 31 - (playing ? time * (8 + life * 16) : 0)) % (height + 20)) + height + 20) % (height + 20);
+      context.beginPath();
+      context.arc(x, y, 1 + (i % 3) * 0.65, 0, Math.PI * 2);
+      context.strokeStyle = `rgba(204,235,220,${0.12 + life * 0.35})`;
+      context.lineWidth = 1;
+      context.stroke();
+    }
+
+    const pulse = playing ? Math.sin(time * 1.15) * 0.5 + 0.5 : 0.25;
+    const glow = context.createRadialGradient(width * 0.52, height * 0.56, 3, width * 0.52, height * 0.56, 42 + life * 34);
+    glow.addColorStop(0, `rgba(177,225,207,${0.04 + life * 0.10 * pulse})`);
+    glow.addColorStop(1, "rgba(177,225,207,0)");
+    context.fillStyle = glow;
+    context.fillRect(0, 0, width, height);
+  }
+
+  requestAnimationFrame(drawOcean);
+}
+
+requestAnimationFrame(drawOcean);
+
+function currentLayerValues() {
+  return Object.fromEntries(
+    presets[mode].items.map(([, key, initial]) => [
+      key,
+      values[`${mode}-${key}`] ?? initial,
+    ]),
+  );
+}
+
+function buildControls() {
+  const preset = presets[mode];
+  document.getElementById("modeTitle").textContent = preset.title;
+  document.getElementById("modeDescription").textContent = preset.description;
+  controls.innerHTML = "";
+
+  preset.items.forEach(([label, key, initial]) => {
+    const id = `${mode}-${key}`;
+    if (values[id] === undefined) values[id] = initial;
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "control";
+
+    const labelElement = document.createElement("label");
+    labelElement.htmlFor = id;
+    labelElement.innerHTML = `<span>${label}</span><output>${values[id]}</output>`;
+
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "100";
+    slider.value = values[id];
+    slider.id = id;
+    slider.setAttribute("aria-label", `${label} intensity`);
+    slider.addEventListener("input", () => {
+      values[id] = Number(slider.value);
+      labelElement.querySelector("output").value = slider.value;
+      engine.setLayers(currentLayerValues());
+    });
+
+    wrapper.append(labelElement, slider);
+    controls.append(wrapper);
+  });
+
+  document.querySelectorAll(".env").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+  });
+
+  engine.setLayers(currentLayerValues());
+  visualCaption.textContent = mode === "underwater"
+    ? "A living world beneath the surface"
+    : mode === "coast"
+      ? "Where the water meets the shore"
+      : "A quiet surface, in motion";
+}
+
+playButton.addEventListener("click", async () => {
+  if (playing) {
+    playing = false;
+    playButton.textContent = "Begin listening";
+    status.textContent = "Sound paused. Your layer settings are kept.";
+    await engine.stop();
+    return;
+  }
+
+  try {
+    engine.setEnvironment(mode);
+    engine.setLayers(currentLayerValues());
+    await engine.start();
+    playing = true;
+    playButton.textContent = "Pause listening";
+    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.`;
+  } catch (error) {
+    playing = false;
+    playButton.textContent = "Begin listening";
+    status.textContent = "Audio could not start in this browser. Please try again.";
+  }
+});
+
+document.getElementById("resetButton").addEventListener("click", () => {
+  presets[mode].items.forEach(([, key, initial]) => {
+    values[`${mode}-${key}`] = initial;
+  });
+  buildControls();
+  status.textContent = `The ${presets[mode].title.toLowerCase()} layers have been reset.`;
+});
+
+document.querySelectorAll(".env").forEach((button) => {
+  button.addEventListener("click", () => {
+    mode = button.dataset.mode;
+    engine.setEnvironment(mode);
+    buildControls();
+    if (playing) {
+      status.textContent = `Now listening to ${presets[mode].title}. Shape the layers below.`;
+    }
+  });
+});
+
+engine.setEnvironment(mode);
+buildControls();
