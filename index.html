@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#142d27">
+<title>OCEAN IN MOTION — FORMA STUDIO</title>
+<style>
+:root{color-scheme:dark;--bg:#10251f;--panel:#1b3931;--panel2:#23473e;--cream:#eee8d8;--muted:#b9c9bd;--accent:#b9d5c5;--line:#49675b}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#31584b 0,#172f28 42%,#0d1d19 100%);color:var(--cream);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+main{width:min(920px,100%);margin:auto;padding:36px 22px 56px}
+header{text-align:center;padding:24px 0 30px}
+.eyebrow{letter-spacing:.24em;text-transform:uppercase;font-size:.72rem;color:var(--accent)}
+h1{font-family:Georgia,serif;font-weight:400;letter-spacing:.12em;font-size:clamp(2rem,7vw,4rem);margin:14px 0 8px}
+.subtitle{color:var(--muted);font-family:Georgia,serif;font-style:italic;font-size:1.15rem}
+.intro{max-width:620px;margin:18px auto 0;color:#d4ded5}
+.panel{background:linear-gradient(145deg,rgba(35,71,62,.94),rgba(21,46,39,.96));border:1px solid var(--line);border-radius:22px;padding:22px;margin:18px 0;box-shadow:0 18px 50px #06120f55}
+.envs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+button{font:inherit;cursor:pointer}
+.env{border:1px solid #6d8b7b;background:#17352d;color:var(--cream);border-radius:14px;padding:13px 8px;transition:.2s}
+.env[aria-pressed=true]{background:#d8e5d9;color:#18362d;border-color:#d8e5d9}
+.env span{display:block;font-size:.78rem;opacity:.8;margin-top:3px}
+h2{font:400 1.45rem Georgia,serif;margin:0 0 6px}
+.description{color:var(--muted);margin:0 0 18px;font-size:.94rem}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.control{background:#10271f99;border:1px solid #3c5d50;border-radius:15px;padding:14px}
+.control label{display:flex;justify-content:space-between;gap:8px;font-size:.9rem}
+.control output{color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#c5ddca;margin:15px 0 4px}
+.transport{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px}
+.primary,.secondary{border-radius:999px;padding:12px 22px}
+.primary{border:0;background:#dce9dc;color:#17352d;font-weight:650;min-width:150px}
+.secondary{border:1px solid #7d9a89;background:transparent;color:var(--cream)}
+.status{color:var(--muted);font-size:.85rem;text-align:center;min-height:1.5em;margin-top:12px}
+.note{text-align:center;color:#aebfb2;font-size:.82rem;margin:26px auto 0;max-width:620px}
+footer{text-align:center;color:#9eb3a4;font-size:.75rem;letter-spacing:.15em;margin-top:32px}
+@media(max-width:620px){main{padding:18px 14px 40px}.panel{padding:17px}.controls{grid-template-columns:1fr}.envs{gap:7px}.env{font-size:.88rem;padding:11px 5px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">FORMA STUDIO · SOUND WORLDS</div>
+<h1>OCEAN IN MOTION</h1>
+<div class="subtitle">An ever-changing world of sound, light and movement.</div>
+<p class="intro">Choose an environment and shape its atmosphere. Move slowly through the layers, find your own balance, and listen to the world taking form.</p>
+</header>
+<section class="panel" aria-label="Ocean soundscape">
+<div class="envs" role="group" aria-label="Choose an environment">
+<button class="env" data-mode="surface" aria-pressed="true">Surface<span>Open water</span></button>
+<button class="env" data-mode="coast" aria-pressed="false">Coast<span>Edge of the sea</span></button>
+<button class="env" data-mode="underwater" aria-pressed="false">Underwater<span>A living world</span></button>
+</div>
+<div style="margin-top:24px">
+<h2 id="modeTitle">Surface</h2>
+<p class="description" id="modeDescription">A wide, open space shaped by waves, wind and distant birds.</p>
+<div class="controls" id="controls"></div>
+</div>
+<div class="transport">
+<button class="primary" id="playButton">Begin listening</button>
+<button class="secondary" id="resetButton">Reset layers</button>
+</div>
+<div class="status" id="status" aria-live="polite">Sound is paused. Press Begin listening to enter.</div>
+</section>
+<p class="note">This is an original interactive sound experiment. The sound layers are synthesized in real time and respond to your adjustments. Use headphones for a more immersive experience; begin at a comfortable volume.</p>
+<footer>WHERE CREATIVITY TAKES SHAPE · FORMA STUDIO</footer>
+</main>
+<script>
+(()=>{
+const presets={
+surface:{title:"Surface",description:"A wide, open space shaped by waves, wind and distant birds.",items:[["Waves","wave",62],["Wind","wind",38],["Birds","birds",24]]},
+coast:{title:"Coast",description:"The meeting place of water and land, with a gentle shore and living air.",items:[["Shore waves","shore",58],["Sea breeze","breeze",35],["Coastal life","life",22]]},
+underwater:{title:"Underwater",description:"Move beneath the surface into depth, slow currents and subtle signs of life.",items:[["Depth","depth",66],["Currents","current",48],["Life","life",30]]}
+};
+let mode="surface",ctx=null,master=null,nodes=[],playing=false,values={};
+const controls=document.getElementById("controls"),status=document.getElementById("status"),playButton=document.getElementById("playButton");
+function buildControls(){
+const p=presets[mode];document.getElementById("modeTitle").textContent=p.title;document.getElementById("modeDescription").textContent=p.description;controls.innerHTML="";
+p.items.forEach(([label,key,initial])=>{const id=mode+"-"+key; if(values[id]===undefined)values[id]=initial;
+const wrap=document.createElement("div");wrap.className="control";
+const lab=document.createElement("label");lab.htmlFor=id;lab.innerHTML="<span>"+label+"</span><output>"+values[id]+"</output>";
+const slider=document.createElement("input");slider.type="range";slider.min="0";slider.max="100";slider.value=values[id];slider.id=id;slider.setAttribute("aria-label",label+" intensity");
+slider.addEventListener("input",()=>{values[id]=Number(slider.value);lab.querySelector("output").value=slider.value;applyMix()});
+wrap.append(lab,slider);controls.append(wrap)});
+document.querySelectorAll(".env").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
+applyMix();
+}
+function makeNoise(type,frequency){
+const length=2*ctx.sampleRate,buffer=ctx.createBuffer(1,length,ctx.sampleRate),data=buffer.getChannelData(0);
+let last=0;for(let i=0;i<length;i++){const white=Math.random()*2-1;last=type==="brown"?(last+.02*white)/1.02:type==="pink"?(last*.96+white*.04):white;data[i]=last*(type==="brown"?3.5:type==="pink"?2.5:.7)}
+const src=ctx.createBufferSource();src.buffer=buffer;src.loop=true;
+const filter=ctx.createBiquadFilter();filter.type="lowpass";filter.frequency.value=frequency;
+const gain=ctx.createGain();gain.gain.value=0;src.connect(filter).connect(gain).connect(master);src.start();nodes.push({src,filter,gain,key:type+"-"+frequency});return gain;
+}
+function makeTone(freq){
+const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type="sine";osc.frequency.value=freq;gain.gain.value=0;osc.connect(gain).connect(master);osc.start();nodes.push({osc,gain,key:"tone-"+freq});return gain;
+}
+function startAudio(){
+if(ctx)return;
+ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=.62;master.connect(ctx.destination);
+makeNoise("pink",900);makeNoise("brown",180);makeNoise("pink",2600);makeTone(118);makeTone(174);makeTone(226);makeTone(310);
+const pulse=makeTone(72);pulse.gain.gain.value=0;nodes.push({pulse:true,gain:pulse,key:"pulse"});
+}
+function applyMix(){
+if(!ctx)return;
+const p=presets[mode].items, v={};p.forEach(([l,k,n])=>v[k]=values[mode+"-"+k]/100);
+const t=ctx.currentTime;
+nodes.forEach(n=>{let amount=0;
+if(mode==="surface"){if(n.key==="pink-900")amount=v.wave*.12;if(n.key==="brown-180")amount=v.wind*.075;if(n.key==="pink-2600")amount=v.birds*.035;if(n.key==="tone-310")amount=v.birds*.012}
+if(mode==="coast"){if(n.key==="pink-900")amount=v.shore*.13;if(n.key==="brown-180")amount=v.breeze*.07;if(n.key==="pink-2600")amount=v.life*.035;if(n.key==="tone-226")amount=v.life*.012}
+if(mode==="underwater"){if(n.key==="brown-180")amount=v.depth*.12;if(n.key==="pink-900")amount=v.current*.07;if(n.key==="pink-2600")amount=v.life*.025;if(n.key==="tone-118")amount=v.depth*.018;if(n.key==="tone-174")amount=v.current*.012;if(n.key==="pulse")amount=v.life*.018}
+if(n.gain)n.gain.gain.setTargetAtTime(amount,t,.25)});
+}
+function stopAudio(){if(!ctx)return;const t=ctx.currentTime;master.gain.setTargetAtTime(0,t,.2);setTimeout(()=>{if(ctx){ctx.close();ctx=null;master=null;nodes=[]}},350);playing=false;playButton.textContent="Begin listening";status.textContent="Sound paused. Your layer settings are kept."}
+playButton.addEventListener("click",async()=>{if(playing){stopAudio();return}try{startAudio();await ctx.resume();master.gain.setTargetAtTime(.62,ctx.currentTime,.35);playing=true;playButton.textContent="Pause listening";status.textContent="Listening to "+presets[mode].title+". Adjust the layers to shape the sound.";applyMix()}catch(e){status.textContent="Audio could not start in this browser. Please try again."}});
+document.getElementById("resetButton").addEventListener("click",()=>{presets[mode].items.forEach(([l,k,n])=>values[mode+"-"+k]=n);buildControls();status.textContent="The "+presets[mode].title.toLowerCase()+" layers have been reset."});
+document.querySelectorAll(".env").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.mode;buildControls();if(playing)status.textContent="Now listening to "+presets[mode].title+". Shape the layers below."}));
+buildControls();
+})();
+</script>
+</body>
+</html>
