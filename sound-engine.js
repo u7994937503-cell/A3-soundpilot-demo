@@ -34,6 +34,7 @@ export class SoundPilotEngine {
     this.environment = "surface";
     this.layers = {};
     this.stopTimer = null;
+    this.stopResolve = null;
     this.lifeLfoDepth = null;
     this.lifeLfoFastDepthA = null;
     this.lifeLfoFastDepthB = null;
@@ -42,10 +43,7 @@ export class SoundPilotEngine {
 
   async start() {
     if (this.disposed) throw new Error("SoundPilotEngine has been disposed.");
-    if (this.stopTimer) {
-      clearTimeout(this.stopTimer);
-      this.stopTimer = null;
-    }
+    this._cancelStopTimer();
     if (!this.context) this._createAudioGraph();
     await this.context.resume();
     this.master.gain.setTargetAtTime(
@@ -59,6 +57,7 @@ export class SoundPilotEngine {
   setEnvironment(name) {
     if (!ENVIRONMENTS[name]) throw new Error(`Unknown environment: ${name}`);
     this.environment = name;
+    this.layers = Object.fromEntries(ENVIRONMENTS[name].items);
     this.applyMix();
   }
 
@@ -123,8 +122,9 @@ export class SoundPilotEngine {
     const time = closingContext.currentTime;
     this.master.gain.setTargetAtTime(0, time, 0.2);
 
-    if (this.stopTimer) clearTimeout(this.stopTimer);
+    this._cancelStopTimer();
     await new Promise((resolve) => {
+      this.stopResolve = resolve;
       this.stopTimer = setTimeout(async () => {
         if (this.context === closingContext) {
           await closingContext.close();
@@ -136,17 +136,27 @@ export class SoundPilotEngine {
           this.lifeLfoFastDepthB = null;
         }
         this.stopTimer = null;
+        this.stopResolve = null;
         resolve();
       }, 350);
     });
   }
 
-  dispose() {
-    this.disposed = true;
+  _cancelStopTimer() {
     if (this.stopTimer) {
       clearTimeout(this.stopTimer);
       this.stopTimer = null;
     }
+    if (this.stopResolve) {
+      const resolve = this.stopResolve;
+      this.stopResolve = null;
+      resolve();
+    }
+  }
+
+  dispose() {
+    this.disposed = true;
+    this._cancelStopTimer();
     if (this.context) {
       const context = this.context;
       this.context = null;
