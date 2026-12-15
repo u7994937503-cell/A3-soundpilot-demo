@@ -23,7 +23,10 @@ button{font:inherit;cursor:pointer}
 .env span{display:block;font-size:.78rem;opacity:.8;margin-top:3px}
 h2{font:400 1.45rem Georgia,serif;margin:0 0 6px}
 .description{color:var(--muted);margin:0 0 18px;font-size:.94rem}
-.ocean-visual{position:relative;overflow:hidden;width:100%;height:clamp(280px,38vw,480px);min-height:280px;margin:20px 0 22px;border:1px solid #496f62;border-radius:18px;background:#173a35;box-shadow:inset 0 0 38px #071a1880}\n.ocean-visual canvas{display:block;width:100%;height:100%}\n.visual-caption{position:absolute;left:14px;bottom:10px;color:#d4e5d8aa;font:italic .78rem Georgia,serif;pointer-events:none}\n.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.ocean-visual{position:relative;overflow:hidden;width:100%;height:clamp(280px,38vw,480px);min-height:280px;margin:20px 0 22px;border:1px solid #496f62;border-radius:18px;background:#173a35;box-shadow:inset 0 0 38px #071a1880}
+.ocean-visual canvas{display:block;width:100%;height:100%}
+.visual-caption{position:absolute;left:14px;bottom:10px;color:#d4e5d8aa;font:italic .78rem Georgia,serif;pointer-events:none}
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .control{background:#10271f99;border:1px solid #3c5d50;border-radius:15px;padding:14px}
 .control label{display:flex;justify-content:space-between;gap:8px;font-size:.9rem}
 .control output{color:var(--accent);font-variant-numeric:tabular-nums}
@@ -35,7 +38,8 @@ input[type=range]{width:100%;accent-color:#c5ddca;margin:15px 0 4px}
 .status{color:var(--muted);font-size:.85rem;text-align:center;min-height:1.5em;margin-top:12px}
 .note{text-align:center;color:#aebfb2;font-size:.82rem;margin:26px auto 0;max-width:620px}
 footer{text-align:center;color:#9eb3a4;font-size:.75rem;letter-spacing:.15em;margin-top:32px}
-@media(min-width:621px) and (max-width:1100px){main{width:100%;max-width:none;padding:22px 12px 44px}.panel{width:100%;max-width:none;padding:20px}.ocean-visual{width:100%;max-width:none;height:clamp(320px,48vw,520px);min-height:320px}}\n@media(max-width:620px){main{width:100%;padding:18px 14px 40px}.panel{padding:17px}.ocean-visual{height:clamp(220px,62vw,340px);min-height:220px}.controls{grid-template-columns:1fr}.envs{gap:7px}.env{font-size:.88rem;padding:11px 5px}}
+@media(min-width:621px) and (max-width:1100px){main{width:100%;max-width:none;padding:22px 12px 44px}.panel{width:100%;max-width:none;padding:20px}.ocean-visual{width:100%;max-width:none;height:clamp(320px,48vw,520px);min-height:320px}}
+@media(max-width:620px){main{width:100%;padding:18px 14px 40px}.panel{padding:17px}.ocean-visual{height:clamp(220px,62vw,340px);min-height:220px}.controls{grid-template-columns:1fr}.envs{gap:7px}.env{font-size:.88rem;padding:11px 5px}}
 </style>
 </head>
 <body>
@@ -52,7 +56,8 @@ footer{text-align:center;color:#9eb3a4;font-size:.75rem;letter-spacing:.15em;mar
 <button class="env" data-mode="coast" aria-pressed="false">Coast<span>Edge of the sea</span></button>
 <button class="env" data-mode="underwater" aria-pressed="false">Underwater<span>A living world</span></button>
 </div>
-<div class="ocean-visual" aria-label="Animated ocean atmosphere responding to the selected sound layers"><canvas id="oceanCanvas" aria-hidden="true"></canvas><div class="visual-caption" id="visualCaption">A quiet surface, in motion</div></div>\n<div style="margin-top:24px">
+<div class="ocean-visual" aria-label="Animated ocean atmosphere responding to the selected sound layers"><canvas id="oceanCanvas" aria-hidden="true"></canvas><div class="visual-caption" id="visualCaption">A quiet surface, in motion</div></div>
+<div style="margin-top:24px">
 <h2 id="modeTitle">Surface</h2>
 <p class="description" id="modeDescription">A wide, open space shaped by waves, wind and distant birds.</p>
 <div class="controls" id="controls"></div>
