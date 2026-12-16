@@ -9,6 +9,7 @@ on:
       - ocean-audio-session-preview
       - surface-bird-calls-preview
       - real-bird-recordings-preview-20261216
+      - surface-real-waves-ab-preview
   pull_request:
     branches:
       - soundpilot-engine-extraction
