@@ -27,6 +27,12 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => {
+    window.__birdAudioInstances = [];
+    window.Audio = class {
+      constructor(src) { this.src = src; this.loop = false; this.volume = 1; this.currentTime = 0; this.paused = true; this.playCount = 0; window.__birdAudioInstances.push(this); }
+      play() { this.paused = false; this.playCount += 1; return Promise.resolve(); }
+      pause() { this.paused = true; }
+    };
     window.__audioSessionEvents = [];
     const session = { _type: "auto" };
     Object.defineProperty(session, "type", {
@@ -48,16 +54,23 @@ try {
       return nativeResume.call(this);
     };
   });
-  await page.getByRole("button", { name: /Underwater/ }).click();
+  await page.getByRole("button", { name: /Surface/ }).click();
   await page.getByRole("button", { name: "Begin listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Underwater.") || document.querySelector("#status").textContent.startsWith("Audio could not start"));
-  assert.match(await page.locator("#status").textContent(), /^Listening to Underwater\./);
+  assert.match(await page.locator("#status").textContent(), /^Listening to Surface\./);
+  const recordings = await page.evaluate(() => window.__birdAudioInstances.map(({ src, loop, volume, paused, playCount }) => ({ src, loop, volume, paused, playCount })));
+  assert.equal(recordings.length, 2, "Surface should use two real bird recordings");
+  assert.ok(recordings[0].src.includes("Birds_chirping_in_a_garden.ogg.mp3"));
+  assert.ok(recordings[1].src.includes("Gull_1.ogg.mp3"));
+  assert.ok(recordings.every((track) => track.loop && !track.paused && track.playCount === 1));
+  assert.ok(recordings[0].volume > recordings[1].volume, "Birdsong should sit in front of the quieter gull calls");
   const events = await page.evaluate(() => window.__audioSessionEvents);
   assert.deepEqual(events.slice(0, 2), ["session:playback", "resume"], "Playback session must be requested before AudioContext resumes");
   assert.equal(await page.evaluate(() => navigator.audioSession.type), "playback");
   assert.deepEqual(errors, [], "Preview should not emit uncaught JavaScript errors");
   await page.getByRole("button", { name: "Pause listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."));
+  assert.equal(await page.evaluate(() => window.__birdAudioInstances.every((track) => track.paused)), true, "Bird recordings must pause with the soundscape");
 
   const birdLayer = await page.evaluate(async () => {
     const { SoundPilotEngine } = await import("./sound-engine.js");
