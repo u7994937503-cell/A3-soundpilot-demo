@@ -51,7 +51,7 @@ try {
     slider.dispatchEvent(new Event("input", { bubbles: true }));
   });
   assert.equal(await life.inputValue(), "75");
-  assert.equal(await life.locator("xpath=..").locator("output").getAttribute("value"), "75");
+  assert.equal(await life.locator("xpath=..").locator("output").evaluate((output) => output.value), "75");
 
   await page.getByRole("button", { name: "Reset layers" }).click();
   assert.equal(await page.locator("#underwater-life").inputValue(), "30");
