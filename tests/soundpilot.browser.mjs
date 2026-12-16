@@ -65,7 +65,7 @@ try {
   assert.equal(
     await page.locator("#status").textContent().then((value) => value.startsWith("Listening to Underwater.")),
     true,
-    `Audio start failed in browser: ${await page.locator("#status").textContent()}`,
+    `Audio start failed in browser: ${await page.locator("#status").textContent()} (cause: ${await page.locator("#status").getAttribute("data-audio-error")})`,
   );
   await page.getByRole("button", { name: "Pause listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."), null, { timeout: 5000 });
