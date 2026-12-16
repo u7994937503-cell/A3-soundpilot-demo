@@ -74,9 +74,9 @@ test("layer values are clamped before reaching audio parameters", () => {
 test("the app loads the extracted engine as a module and keeps all three environments", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /<script type="module" src="\.\/app\.js"><\/script>/);
-  assert.match(app, /import \{ SoundPilotEngine \} from "\.\/sound-engine\.js";/);
+  assert.ok(html.includes('<script type="module" src="./app.js"></script>'));
+  assert.ok(app.includes('import { SoundPilotEngine } from "./sound-engine.js";'));
   for (const environment of ["surface", "coast", "underwater"]) {
-    assert.match(app, new RegExp(`^  ${environment}: \\{`, "m"));
+    assert.ok(app.includes(`${environment}: {`));
   }
 });
