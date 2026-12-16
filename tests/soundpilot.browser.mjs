@@ -58,11 +58,13 @@ try {
   assert.equal(await page.locator("#underwater-life").inputValue(), "30");
 
   await page.getByRole("button", { name: "Begin listening" }).click();
+  assert.equal(await page.locator("#playButton").isDisabled(), true, "Start control should lock while audio initializes");
   await page.waitForFunction(() => {
     const status = document.querySelector("#status").textContent;
     return status.startsWith("Listening to Underwater.") ||
       status.startsWith("Audio could not start");
   }, null, { timeout: 10000 });
+  assert.equal(await page.locator("#playButton").isDisabled(), false, "Start control should unlock after audio initializes");
   assert.equal(
     await page.locator("#status").textContent().then((value) => value.startsWith("Listening to Underwater.")),
     true,
