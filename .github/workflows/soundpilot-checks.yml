@@ -7,6 +7,7 @@ on:
       - iphone-audio-preview
       - audio-session-recovery-test
       - ocean-audio-session-preview
+      - surface-bird-calls-preview
   pull_request:
     branches:
       - soundpilot-engine-extraction
