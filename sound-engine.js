@@ -72,7 +72,9 @@ export class SoundPilotEngine {
     const values = {};
     for (const [key, initial] of ENVIRONMENTS[this.environment].items) {
       const raw = this.layers[key] ?? initial;
-      values[key] = Math.max(0, Math.min(100, Number(raw))) / 100;
+      const numeric = Number(raw);
+      const safeValue = Number.isFinite(numeric) ? numeric : initial;
+      values[key] = Math.max(0, Math.min(100, safeValue)) / 100;
     }
 
     const time = this.context.currentTime;
