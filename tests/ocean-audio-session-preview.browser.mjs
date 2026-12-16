@@ -59,11 +59,12 @@ try {
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Surface.") || document.querySelector("#status").textContent.startsWith("Audio could not start"));
   assert.match(await page.locator("#status").textContent(), /^Listening to Surface\./);
   const recordings = await page.evaluate(() => window.__birdAudioInstances.map(({ src, loop, volume, paused, playCount }) => ({ src, loop, volume, paused, playCount })));
-  assert.equal(recordings.length, 3, "Surface should use two real bird recordings and one real sea recording");
+  assert.equal(recordings.length, 4, "The preview should create three Surface recordings plus one Coast recording");
   assert.ok(recordings[0].src.includes("Birds_chirping_in_a_garden.ogg.mp3"));
   assert.ok(recordings[1].src.includes("Gull_1.ogg.mp3"));
   assert.ok(recordings[2].src.includes("Sea_waves.wav.mp3"), "Surface waves should use the selected real sea recording");
-  assert.ok(recordings.every((track) => track.loop && !track.paused && track.playCount === 1));
+  assert.ok(recordings.slice(0, 3).every((track) => track.loop && !track.paused && track.playCount === 1));
+  assert.ok(recordings[3].src.includes("On_a_pebble_beach.ogg.mp3") && recordings[3].paused, "The Coast recording must exist but remain paused in Surface");
   assert.ok(recordings[0].volume > recordings[1].volume, "Birdsong should sit in front of the quieter gull calls");
   assert.ok(recordings[2].volume > 0.3, "The real sea recording should follow the Surface wave intensity");
   const appSource = await page.evaluate(async () => (await fetch("/app.js")).text());
