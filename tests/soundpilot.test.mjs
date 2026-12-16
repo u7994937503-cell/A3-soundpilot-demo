@@ -19,7 +19,7 @@ function parameter() {
 function attachFakeAudioGraph(engine) {
   engine.context = { currentTime: 1 };
   const keys = [
-    "pink-900", "brown-180", "pink-2600",
+    "pink-900", "brown-180", "pink-2600", "bird-song", "gull-calls",
     "tone-118", "tone-174", "tone-226", "tone-310", "pulse",
   ];
   engine.nodes = keys.map((key) => ({
@@ -64,11 +64,13 @@ test("layer values are clamped before reaching audio parameters", () => {
 
   const wave = engine.nodes.find((node) => node.key === "pink-900").gain.gain.calls.at(-1);
   const wind = engine.nodes.find((node) => node.key === "brown-180").gain.gain.calls.at(-1);
-  const birds = engine.nodes.find((node) => node.key === "pink-2600").gain.gain.calls.at(-1);
+  const birds = engine.nodes.find((node) => node.key === "bird-song").gain.gain.calls.at(-1);
+  const gulls = engine.nodes.find((node) => node.key === "gull-calls").gain.gain.calls.at(-1);
 
   assert.equal(wave, 0.12);
   assert.equal(wind, 0);
-  assert.equal(birds, 0.0175);
+  assert.equal(birds, 0.095);
+  assert.equal(gulls, 0.045);
 });
 
 
