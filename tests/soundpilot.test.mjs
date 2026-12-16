@@ -71,6 +71,20 @@ test("layer values are clamped before reaching audio parameters", () => {
   assert.equal(birds, 0.0175);
 });
 
+
+test("invalid layer values fall back to the environment defaults", () => {
+  const engine = new SoundPilotEngine();
+  attachFakeAudioGraph(engine);
+  engine.setEnvironment("surface");
+  engine.setLayers({ wave: "not-a-number", wind: Infinity });
+
+  const wave = engine.nodes.find((node) => node.key === "pink-900").gain.gain.calls.at(-1);
+  const wind = engine.nodes.find((node) => node.key === "brown-180").gain.gain.calls.at(-1);
+
+  assert.equal(wave, 0.62 * 0.12);
+  assert.equal(wind, 0.38 * 0.075);
+});
+
 test("the app loads the extracted engine as a module and keeps all three environments", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
