@@ -26,7 +26,7 @@ const ENVIRONMENTS = {
 };
 
 export class SoundPilotEngine {
-  constructor({ masterVolume = 0.62 } = {}) {
+  constructor({ masterVolume = 0.78 } = {}) {
     this.masterVolume = masterVolume;
     this.context = null;
     this.master = null;
@@ -82,22 +82,22 @@ export class SoundPilotEngine {
     for (const node of this.nodes) {
       let amount = 0;
       if (this.environment === "surface") {
-        if (node.key === "pink-900") amount = values.wave * 0.12;
-        if (node.key === "brown-180") amount = values.wind * 0.075;
-        if (node.key === "pink-2600") amount = values.birds * 0.035;
-        if (node.key === "tone-310") amount = values.birds * 0.012;
+        if (node.key === "pink-900") amount = values.wave * 0.20;
+        if (node.key === "brown-180") amount = values.wind * 0.13;
+        if (node.key === "pink-2600") amount = values.birds * 0.065;
+        if (node.key === "tone-310") amount = values.birds * 0.022;
       } else if (this.environment === "coast") {
-        if (node.key === "pink-900") amount = values.shore * 0.13;
-        if (node.key === "brown-180") amount = values.breeze * 0.07;
-        if (node.key === "pink-2600") amount = life * 0.035;
-        if (node.key === "tone-226") amount = life * 0.012;
+        if (node.key === "pink-900") amount = values.shore * 0.22;
+        if (node.key === "brown-180") amount = values.breeze * 0.12;
+        if (node.key === "pink-2600") amount = life * 0.065;
+        if (node.key === "tone-226") amount = life * 0.022;
       } else {
-        if (node.key === "brown-180") amount = values.depth * 0.12;
-        if (node.key === "pink-900") amount = values.current * 0.07;
-        if (node.key === "pink-2600") amount = life * 0.025;
-        if (node.key === "tone-118") amount = values.depth * 0.018;
-        if (node.key === "tone-174") amount = values.current * 0.012;
-        if (node.key === "pulse") amount = life * 0.014;
+        if (node.key === "brown-180") amount = values.depth * 0.20;
+        if (node.key === "pink-900") amount = values.current * 0.12;
+        if (node.key === "pink-2600") amount = life * 0.045;
+        if (node.key === "tone-118") amount = values.depth * 0.032;
+        if (node.key === "tone-174") amount = values.current * 0.022;
+        if (node.key === "pulse") amount = life * 0.025;
       }
       if (node.gain) {
         node.gain.gain.setTargetAtTime(
@@ -109,13 +109,13 @@ export class SoundPilotEngine {
     }
 
     if (this.lifeLfoDepth) {
-      this.lifeLfoDepth.gain.setTargetAtTime(life * 0.010, time, 0.35);
+      this.lifeLfoDepth.gain.setTargetAtTime(life * 0.018, time, 0.35);
     }
     if (this.lifeLfoFastDepthA) {
-      this.lifeLfoFastDepthA.gain.setTargetAtTime(life * 0.0028, time, 0.22);
+      this.lifeLfoFastDepthA.gain.setTargetAtTime(life * 0.005, time, 0.22);
     }
     if (this.lifeLfoFastDepthB) {
-      this.lifeLfoFastDepthB.gain.setTargetAtTime(life * 0.0021, time, 0.28);
+      this.lifeLfoFastDepthB.gain.setTargetAtTime(life * 0.0038, time, 0.28);
     }
   }
 
