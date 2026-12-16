@@ -68,7 +68,7 @@ test("layer values are clamped before reaching audio parameters", () => {
 
   assert.equal(wave, 0.84);
   assert.equal(wind, 0);
-  assert.equal(birds, 0.1225);
+  assert.ok(Math.abs(birds - 0.1225) < 1e-12);
 });
 
 
