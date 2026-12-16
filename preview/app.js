@@ -69,13 +69,45 @@ function startSurfaceRecordings() {
   ]);
 }
 
-function pauseBirdRecordings() {
+// Coast uses a separate public-domain pebble-shore recording and a CC0
+// Mediterranean sea-breeze ambience. These tracks are independent of Surface.
+const coastShore = new Audio("https://upload.wikimedia.org/wikipedia/commons/transcoded/7/73/On_a_pebble_beach.ogg/On_a_pebble_beach.ogg.mp3");
+coastShore.preload = "auto";
+coastShore.loop = true;
+coastShore.volume = 0;
+
+const coastLife = new Audio("https://www.panor.tech/soundscape/api/soundscapes/121/public-media/audio");
+coastLife.preload = "auto";
+coastLife.loop = true;
+coastLife.volume = 0;
+
+function updateCoastRecordingMix() {
+  const shore = Math.max(0, Math.min(100, values["coast-shore"] ?? 58)) / 100;
+  const life = Math.max(0, Math.min(100, values["coast-life"] ?? 22)) / 100;
+  coastShore.volume = mode === "coast" ? shore * 0.62 : 0;
+  coastLife.volume = mode === "coast" ? life * 0.22 : 0;
+}
+
+function startCoastRecordings() {
+  updateCoastRecordingMix();
+  return Promise.allSettled([coastShore.play(), coastLife.play()]);
+}
+
+function pauseCoastRecordings() {
+  for (const audio of [coastShore, coastLife]) {
+    audio.pause();
+    audio.currentTime = 0;
+  }
+}
+
+function pauseFieldRecordings() {
   for (const { audio } of birdRecordings) {
     audio.pause();
     audio.currentTime = 0;
   }
   seaWaves.pause();
   seaWaves.currentTime = 0;
+  pauseCoastRecordings();
 }
 let mode = "surface";
 let playing = false;
@@ -235,6 +267,12 @@ function currentLayerValues() {
   );
   // Real sea recording replaces, rather than layers on top of, synthetic Surface waves.
   if (mode === "surface") layers.wave = 0;
+  if (mode === "coast") {
+    // The real pebble-shore recording replaces synthetic shore noise; the
+    // coastal-life recording replaces the synthetic life texture.
+    layers.shore = 0;
+    layers.life = 0;
+  }
   return layers;
 }
 
@@ -268,6 +306,7 @@ function buildControls() {
       engine.setLayers(currentLayerValues());
       updateBirdRecordingMix();
       updateSeaWaveMix();
+      updateCoastRecordingMix();
       renderOcean();
     });
 
@@ -282,6 +321,7 @@ function buildControls() {
   engine.setLayers(currentLayerValues());
   updateBirdRecordingMix();
   updateSeaWaveMix();
+  updateCoastRecordingMix();
   renderOcean();
   visualCaption.textContent = mode === "underwater"
     ? "A living world beneath the surface"
@@ -298,7 +338,7 @@ async function pausePlayback(message) {
   playButton.disabled = false;
   playButton.textContent = "Begin listening";
   status.textContent = message;
-  pauseBirdRecordings();
+  pauseFieldRecordings();
   await engine.stop();
 }
 
@@ -327,7 +367,11 @@ playButton.addEventListener("click", async () => {
       // The API is optional; browsers without it keep the normal Web Audio path.
     }
 
-    const recordingPlayback = mode === "surface" ? startSurfaceRecordings() : Promise.resolve([]);
+    const recordingPlayback = mode === "surface"
+      ? startSurfaceRecordings()
+      : mode === "coast"
+        ? startCoastRecordings()
+        : Promise.resolve([]);
     await engine.start();
     const recordingResults = await recordingPlayback;
     const recordingFailures = recordingResults.filter((result) => result.status === "rejected").length;
@@ -339,12 +383,12 @@ playButton.addEventListener("click", async () => {
     renderOcean();
     playButton.textContent = "Pause listening";
     delete status.dataset.audioError;
-    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.` + (mode === "surface" && recordingFailures ? " One or more field recordings could not load; check the connection." : "");
+    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.` + ((mode === "surface" || mode === "coast") && recordingFailures ? " One or more field recordings could not load; check the connection." : "");
   } catch (error) {
     if (request !== playbackRequest) return;
     status.dataset.audioError = error instanceof Error ? error.message : String(error);
     playing = false;
-    pauseBirdRecordings();
+    pauseFieldRecordings();
     playButton.textContent = "Begin listening";
     status.textContent = "Audio could not start in this browser. Please try again.";
   } finally {
@@ -375,8 +419,9 @@ document.querySelectorAll(".env").forEach((button) => {
     engine.setEnvironment(mode);
     buildControls();
     if (playing) {
+      pauseFieldRecordings();
       if (mode === "surface") void startSurfaceRecordings();
-      else pauseBirdRecordings();
+      else if (mode === "coast") void startCoastRecordings();
       status.textContent = `Now listening to ${presets[mode].title}. Shape the layers below.`;
     }
   });
