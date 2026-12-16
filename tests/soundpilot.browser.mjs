@@ -80,7 +80,33 @@ try {
       });
     };
   });
+  // Simulate Safari's Audio Session API and verify the app requests
+  // playback mode from the explicit user-start gesture.
+  await page.evaluate(() => {
+    window.__requestedAudioSessionTypes = [];
+    let sessionType = "auto";
+    Object.defineProperty(navigator, "audioSession", {
+      configurable: true,
+      value: {
+        get type() { return sessionType; },
+        set type(value) {
+          sessionType = value;
+          window.__requestedAudioSessionTypes.push(value);
+        },
+      },
+    });
+  });
   await page.getByRole("button", { name: "Begin listening" }).click();
+  assert.equal(
+    await page.evaluate(() => navigator.audioSession.type),
+    "playback",
+    "App should request playback audio session before starting Web Audio",
+  );
+  assert.deepEqual(
+    await page.evaluate(() => window.__requestedAudioSessionTypes),
+    ["playback"],
+    "App should make one guarded playback-session request",
+  );
   assert.equal(await page.locator("#playButton").isDisabled(), true, "Start control should lock while audio initializes");
   await page.waitForFunction(() => {
     const status = document.querySelector("#status").textContent;

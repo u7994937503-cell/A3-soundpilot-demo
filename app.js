@@ -225,6 +225,19 @@ function buildControls() {
       : "A quiet surface, in motion";
 }
 
+function requestPlaybackAudioSession() {
+  // Safari may expose the Audio Session API. Request playback mode only
+  // from the user's explicit start gesture; browsers without it keep
+  // their existing Web Audio behavior.
+  try {
+    if (navigator.audioSession && "type" in navigator.audioSession) {
+      navigator.audioSession.type = "playback";
+    }
+  } catch {
+    // Audio Session configuration is optional; do not block audio startup.
+  }
+}
+
 async function pausePlayback(message) {
   playbackRequest += 1;
   playing = false;
@@ -248,6 +261,7 @@ playButton.addEventListener("click", async () => {
   playButton.textContent = "Starting audio…";
   const request = ++playbackRequest;
   try {
+    requestPlaybackAudioSession();
     engine.setEnvironment(mode);
     engine.setLayers(currentLayerValues());
     await engine.start();
