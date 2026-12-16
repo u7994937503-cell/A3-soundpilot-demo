@@ -34,6 +34,7 @@ const playButton = document.getElementById("playButton");
 
 let visualWidth = 0;
 let visualHeight = 0;
+let animationFrame = null;
 
 function resizeOcean() {
   const rect = oceanCanvas.getBoundingClientRect();
@@ -43,6 +44,7 @@ function resizeOcean() {
   oceanCanvas.width = Math.round(rect.width * pixelRatio);
   oceanCanvas.height = Math.round(rect.height * pixelRatio);
   visualCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  renderOcean();
 }
 
 window.addEventListener("resize", resizeOcean);
@@ -55,7 +57,7 @@ function drawOcean() {
   const width = visualWidth;
   const height = visualHeight;
   if (!width || !height) {
-    requestAnimationFrame(drawOcean);
+    animationFrame = null;
     return;
   }
 
@@ -159,10 +161,12 @@ function drawOcean() {
     context.fillRect(0, 0, width, height);
   }
 
-  requestAnimationFrame(drawOcean);
+  animationFrame = playing ? requestAnimationFrame(drawOcean) : null;
 }
 
-requestAnimationFrame(drawOcean);
+function renderOcean() {
+  if (animationFrame === null) animationFrame = requestAnimationFrame(drawOcean);
+}
 
 function currentLayerValues() {
   return Object.fromEntries(
@@ -201,6 +205,7 @@ function buildControls() {
       values[id] = Number(slider.value);
       labelElement.querySelector("output").value = slider.value;
       engine.setLayers(currentLayerValues());
+      renderOcean();
     });
 
     wrapper.append(labelElement, slider);
@@ -212,6 +217,7 @@ function buildControls() {
   });
 
   engine.setLayers(currentLayerValues());
+  renderOcean();
   visualCaption.textContent = mode === "underwater"
     ? "A living world beneath the surface"
     : mode === "coast"
@@ -222,6 +228,7 @@ function buildControls() {
 async function pausePlayback(message) {
   playbackRequest += 1;
   playing = false;
+  renderOcean();
   starting = false;
   playButton.disabled = false;
   playButton.textContent = "Begin listening";
@@ -249,6 +256,7 @@ playButton.addEventListener("click", async () => {
       return;
     }
     playing = true;
+    renderOcean();
     playButton.textContent = "Pause listening";
     delete status.dataset.audioError;
     status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.`;
