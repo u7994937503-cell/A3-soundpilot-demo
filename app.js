@@ -21,6 +21,7 @@ const presets = {
 const engine = new SoundPilotEngine();
 let mode = "surface";
 let playing = false;
+let playbackRequest = 0;
 let values = {};
 
 const oceanCanvas = document.getElementById("oceanCanvas");
@@ -217,28 +218,45 @@ function buildControls() {
       : "A quiet surface, in motion";
 }
 
+async function pausePlayback(message) {
+  playbackRequest += 1;
+  playing = false;
+  playButton.textContent = "Begin listening";
+  status.textContent = message;
+  await engine.stop();
+}
+
 playButton.addEventListener("click", async () => {
   if (playing) {
-    playing = false;
-    playButton.textContent = "Begin listening";
-    status.textContent = "Sound paused. Your layer settings are kept.";
-    await engine.stop();
+    await pausePlayback("Sound paused. Your layer settings are kept.");
     return;
   }
 
+  const request = ++playbackRequest;
   try {
     engine.setEnvironment(mode);
     engine.setLayers(currentLayerValues());
     await engine.start();
+    if (request !== playbackRequest || document.hidden) {
+      await engine.stop();
+      return;
+    }
     playing = true;
     playButton.textContent = "Pause listening";
     delete status.dataset.audioError;
     status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.`;
   } catch (error) {
+    if (request !== playbackRequest) return;
     status.dataset.audioError = error instanceof Error ? error.message : String(error);
     playing = false;
     playButton.textContent = "Begin listening";
     status.textContent = "Audio could not start in this browser. Please try again.";
+  }
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && (playing || engine.context)) {
+    void pausePlayback("Playback paused because the page went into the background. Press Begin listening to resume.");
   }
 });
 
