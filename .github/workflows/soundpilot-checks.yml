@@ -6,6 +6,7 @@ on:
       - soundpilot-engine-extraction
       - iphone-audio-preview
       - audio-session-recovery-test
+      - ocean-audio-session-preview
   pull_request:
     branches:
       - soundpilot-engine-extraction
@@ -36,3 +37,7 @@ jobs:
         run: node tests/audio-session-recovery.browser.mjs
       - name: Run audio-session recovery WebKit checks
         run: BROWSER=webkit node tests/audio-session-recovery.browser.mjs
+      - name: Run Ocean audio-session preview checks
+        run: node tests/ocean-audio-session-preview.browser.mjs
+      - name: Run Ocean audio-session preview WebKit checks
+        run: BROWSER=webkit node tests/ocean-audio-session-preview.browser.mjs

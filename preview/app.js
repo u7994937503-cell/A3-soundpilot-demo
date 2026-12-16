@@ -250,6 +250,17 @@ playButton.addEventListener("click", async () => {
   try {
     engine.setEnvironment(mode);
     engine.setLayers(currentLayerValues());
+
+    // Request playback during the user's click gesture when Safari exposes the API.
+    try {
+      const audioSession = navigator.audioSession;
+      if (audioSession && typeof audioSession.type === "string") {
+        audioSession.type = "playback";
+      }
+    } catch {
+      // The API is optional; browsers without it keep the normal Web Audio path.
+    }
+
     await engine.start();
     if (request !== playbackRequest || document.hidden) {
       await engine.stop();
