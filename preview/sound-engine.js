@@ -84,8 +84,8 @@ export class SoundPilotEngine {
       if (this.environment === "surface") {
         if (node.key === "pink-900") amount = values.wave * 0.20;
         if (node.key === "brown-180") amount = values.wind * 0.13;
-        if (node.key === "pink-2600") amount = values.birds * 0.065;
-        if (node.key === "tone-310") amount = values.birds * 0.022;
+        // Birds use their own pitched, looping call pattern instead of filtered noise.
+        if (node.key === "bird-calls") amount = values.birds * 0.32;
       } else if (this.environment === "coast") {
         if (node.key === "pink-900") amount = values.shore * 0.22;
         if (node.key === "brown-180") amount = values.breeze * 0.12;
@@ -184,6 +184,7 @@ export class SoundPilotEngine {
     this._makeNoise("pink", 900);
     this._makeNoise("brown", 180);
     this._makeNoise("pink", 2600);
+    this._makeBirdCalls();
     this._makeTone(118);
     this._makeTone(174);
     this._makeTone(226);
@@ -246,6 +247,67 @@ export class SoundPilotEngine {
     source.connect(filter).connect(gain).connect(this.master);
     source.start();
     this.nodes.push({ source, filter, gain, key: `${type}-${frequency}` });
+    return gain;
+  }
+
+  _makeBirdCalls() {
+    const context = this.context;
+    const duration = 8;
+    const frameCount = Math.floor(duration * context.sampleRate);
+    const buffer = context.createBuffer(1, frameCount, context.sampleRate);
+    const samples = buffer.getChannelData(0);
+
+    // Build a soft, irregular chorus of short upward and downward chirps.
+    // The buffer is synthesized locally, so no external audio file is needed.
+    for (let group = 0; group < 11; group++) {
+      const groupStart = 0.16 + group * 0.69 + Math.random() * 0.12;
+      const noteCount = 2 + Math.floor(Math.random() * 3);
+      for (let note = 0; note < noteCount; note++) {
+        const startTime = groupStart + note * (0.105 + Math.random() * 0.045);
+        const noteDuration = 0.065 + Math.random() * 0.045;
+        const startFrequency = 2250 + Math.random() * 1050;
+        const direction = Math.random() > 0.38 ? 1 : -1;
+        const endFrequency = startFrequency + direction * (420 + Math.random() * 760);
+        const startFrame = Math.floor(startTime * context.sampleRate);
+        const noteFrames = Math.floor(noteDuration * context.sampleRate);
+
+        for (let frame = 0; frame < noteFrames && startFrame + frame < frameCount; frame++) {
+          const progress = frame / noteFrames;
+          const time = frame / context.sampleRate;
+          const frequencySlope = (endFrequency - startFrequency) / noteDuration;
+          const phase = 2 * Math.PI * (
+            startFrequency * time + 0.5 * frequencySlope * time * time
+          );
+          const attack = Math.min(1, time / 0.009);
+          const release = Math.min(1, (noteDuration - time) / 0.018);
+          const envelope = attack * release * Math.exp(-1.55 * progress);
+          const chirp = Math.sin(phase) + 0.18 * Math.sin(phase * 2.01);
+          samples[startFrame + frame] += chirp * envelope * 0.42;
+        }
+      }
+    }
+
+    let peak = 0;
+    for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
+    if (peak > 0.68) {
+      const scale = 0.68 / peak;
+      for (let i = 0; i < samples.length; i++) samples[i] *= scale;
+    }
+
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const highpass = context.createBiquadFilter();
+    highpass.type = "highpass";
+    highpass.frequency.value = 1450;
+    const lowpass = context.createBiquadFilter();
+    lowpass.type = "lowpass";
+    lowpass.frequency.value = 5600;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.connect(highpass).connect(lowpass).connect(gain).connect(this.master);
+    source.start();
+    this.nodes.push({ source, highpass, lowpass, gain, key: "bird-calls" });
     return gain;
   }
 
