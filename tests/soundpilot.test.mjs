@@ -85,6 +85,19 @@ test("invalid layer values fall back to the environment defaults", () => {
   assert.equal(wind, 0.38 * 0.13);
 });
 
+
+test("underwater pulse and modulation use the raised mix levels", () => {
+  const engine = new SoundPilotEngine();
+  attachFakeAudioGraph(engine);
+  engine.setEnvironment("underwater");
+
+  const pulse = engine.nodes.find((node) => node.key === "pulse").gain.gain.calls.at(-1);
+  assert.equal(pulse, 0.30 * 0.025);
+  assert.equal(engine.lifeLfoDepth.gain.calls.at(-1), 0.30 * 0.018);
+  assert.equal(engine.lifeLfoFastDepthA.gain.calls.at(-1), 0.30 * 0.005);
+  assert.equal(engine.lifeLfoFastDepthB.gain.calls.at(-1), 0.30 * 0.0038);
+});
+
 test("the app loads the extracted engine as a module and keeps all three environments", async () => {
   const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
