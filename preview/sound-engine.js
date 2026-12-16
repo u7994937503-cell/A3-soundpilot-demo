@@ -84,8 +84,6 @@ export class SoundPilotEngine {
       if (this.environment === "surface") {
         if (node.key === "pink-900") amount = values.wave * 0.20;
         if (node.key === "brown-180") amount = values.wind * 0.13;
-        // Birds use their own pitched, looping call pattern instead of filtered noise.
-        if (node.key === "bird-calls") amount = values.birds * 0.32;
       } else if (this.environment === "coast") {
         if (node.key === "pink-900") amount = values.shore * 0.22;
         if (node.key === "brown-180") amount = values.breeze * 0.12;
@@ -184,7 +182,6 @@ export class SoundPilotEngine {
     this._makeNoise("pink", 900);
     this._makeNoise("brown", 180);
     this._makeNoise("pink", 2600);
-    this._makeBirdCalls();
     this._makeTone(118);
     this._makeTone(174);
     this._makeTone(226);
