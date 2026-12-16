@@ -33,9 +33,13 @@ try {
       get() { return this._type; },
       set(value) { window.__audioSessionEvents.push("session:" + value); this._type = value; },
     });
-    Object.defineProperty(navigator, "audioSession", { configurable: true, value: session });
+    Object.defineProperty(window.navigator, "audioSession", {
+      configurable: true,
+      get() { return session; },
+    });
   });
   await page.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
+  assert.equal(await page.evaluate(() => navigator.audioSession?.type), "auto", "Audio Session API mock must be present before the app loads");
   await page.evaluate(() => {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     const nativeResume = AudioContextClass.prototype.resume;
