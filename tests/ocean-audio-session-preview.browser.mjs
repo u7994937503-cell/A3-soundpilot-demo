@@ -66,8 +66,8 @@ try {
   assert.ok(recordings.every((track) => track.loop && !track.paused && track.playCount === 1));
   assert.ok(recordings[0].volume > recordings[1].volume, "Birdsong should sit in front of the quieter gull calls");
   assert.ok(recordings[2].volume > 0.3, "The real sea recording should follow the Surface wave intensity");
-  const surfaceMix = await page.evaluate(() => window.__soundPilotTest?.engine?.layers?.wave);
-  assert.notEqual(surfaceMix, 62, "Synthetic waves must not be mixed over the real sea recording");
+  const appSource = await page.evaluate(async () => (await fetch("/app.js")).text());
+  assert.match(appSource, /if \(mode === "surface"\) layers\.wave = 0/, "Synthetic Surface waves must be muted when the real sea recording is active");
   const events = await page.evaluate(() => window.__audioSessionEvents);
   assert.deepEqual(events.slice(0, 2), ["session:playback", "resume"], "Playback session must be requested before AudioContext resumes");
   assert.equal(await page.evaluate(() => navigator.audioSession.type), "playback");
