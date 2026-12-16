@@ -47,6 +47,20 @@ try {
       window.__audioSessionEvents.push("resume");
       return nativeResume.call(this);
     };
+
+    window.__birdRequests = [];
+    window.fetch = async (url) => {
+      window.__birdRequests.push(String(url));
+      return new Response(new ArrayBuffer(16), { status: 200 });
+    };
+    AudioContextClass.prototype.decodeAudioData = function () {
+      const buffer = this.createBuffer(1, this.sampleRate * 12, this.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] = Math.sin(2 * Math.PI * 440 * i / this.sampleRate) * 0.08;
+      }
+      return Promise.resolve(buffer);
+    };
   });
   await page.getByRole("button", { name: /Underwater/ }).click();
   await page.getByRole("button", { name: "Begin listening" }).click();
@@ -62,37 +76,36 @@ try {
   const birdLayer = await page.evaluate(async () => {
     const { SoundPilotEngine } = await import("./sound-engine.js");
     const engine = new SoundPilotEngine();
-    engine._createAudioGraph();
-    const bird = engine.nodes.find((node) => node.key === "bird-calls");
-    let targetGain = null;
-    if (bird) {
-      const nativeSetTarget = bird.gain.gain.setTargetAtTime.bind(bird.gain.gain);
-      bird.gain.gain.setTargetAtTime = (value, time, constant) => {
-        targetGain = value;
+    engine.setEnvironment("surface");
+    await engine.start();
+    const birdNodes = engine.nodes.filter((node) => ["bird-song", "gull-calls"].includes(node.key));
+    const gains = {};
+    for (const node of birdNodes) {
+      const nativeSetTarget = node.gain.gain.setTargetAtTime.bind(node.gain.gain);
+      node.gain.gain.setTargetAtTime = (value, time, constant) => {
+        gains[node.key] = value;
         return nativeSetTarget(value, time, constant);
       };
     }
-    engine.setEnvironment("surface");
-    const samples = bird?.source.buffer.getChannelData(0);
-    const peak = samples ? samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0) : 0;
+    engine.applyMix();
     const result = {
-      exists: Boolean(bird),
-      loops: bird?.source.loop === true,
-      duration: bird?.source.buffer.duration ?? 0,
-      peak,
-      targetGain,
-      highpass: bird?.highpass.frequency.value ?? 0,
-      lowpass: bird?.lowpass.frequency.value ?? 0,
+      keys: birdNodes.map((node) => node.key).sort(),
+      loops: birdNodes.every((node) => node.source.loop === true),
+      durations: birdNodes.map((node) => node.source.buffer.duration),
+      gains,
+      requests: window.__birdRequests.slice(),
     };
     engine.dispose();
     return result;
   });
-  assert.equal(birdLayer.exists, true, "Surface must have a dedicated bird-call layer");
-  assert.equal(birdLayer.loops, true, "Bird calls should form a continuous, repeating ambience");
-  assert.equal(birdLayer.duration, 8);
-  assert.ok(birdLayer.peak > 0.1, "Synthesized bird-call buffer must contain audible signal");
-  assert.ok(birdLayer.targetGain > 0.07, "Bird-call layer should be clearly present at the default Birds setting");
-  assert.ok(birdLayer.highpass >= 1400 && birdLayer.lowpass >= 5000, "Bird calls should retain a clear upper-frequency range");
+  assert.deepEqual(birdLayer.keys, ["bird-song", "gull-calls"], "Birds must use two authentic field-recording layers");
+  assert.equal(birdLayer.loops, true, "Recorded bird layers should loop while enabled");
+  assert.deepEqual(birdLayer.durations, [12, 12], "Decoded recording buffers should be connected to the audio graph");
+  assert.ok(birdLayer.gains["bird-song"] > 0.04, "Natural birdsong should be audible at the default Birds setting");
+  assert.ok(birdLayer.gains["gull-calls"] > 0.02, "Gull calls should be audible at the default Birds setting");
+  assert.equal(birdLayer.requests.length, 4, "Both recordings should load for the app and for a fresh engine context");
+  assert.ok(birdLayer.requests.some((url) => url.includes("Bird_singing.ogg.mp3")));
+  assert.ok(birdLayer.requests.some((url) => url.includes("Gull_1.ogg.mp3")));
   assert.deepEqual(errors, [], "Preview should not emit uncaught JavaScript errors");
   process.stdout.write((process.env.BROWSER === "webkit" ? "WebKit" : "Chromium") + " audio-session and bird-call preview checks passed.\\n");
 } finally {

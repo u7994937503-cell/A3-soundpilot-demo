@@ -8,6 +8,7 @@ on:
       - audio-session-recovery-test
       - ocean-audio-session-preview
       - surface-bird-calls-preview
+      - real-bird-recordings-preview
   pull_request:
     branches:
       - soundpilot-engine-extraction

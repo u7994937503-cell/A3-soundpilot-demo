@@ -270,7 +270,12 @@ playButton.addEventListener("click", async () => {
     renderOcean();
     playButton.textContent = "Pause listening";
     delete status.dataset.audioError;
-    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.`;
+    const birdNote = mode === "surface" && engine.birdRecordingsAvailable < 2
+      ? engine.birdRecordingsAvailable === 1
+        ? " One bird recording could not be loaded."
+        : " Bird recordings could not be loaded; check the connection and try again."
+      : "";
+    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.${birdNote}`;
   } catch (error) {
     if (request !== playbackRequest) return;
     status.dataset.audioError = error instanceof Error ? error.message : String(error);
