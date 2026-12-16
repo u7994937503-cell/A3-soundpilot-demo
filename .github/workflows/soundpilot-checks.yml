@@ -6,6 +6,7 @@ on:
       - soundpilot-engine-extraction
       - iphone-audio-preview
       - audio-session-recovery-test
+      - ocean-audio-session-playback
   pull_request:
     branches:
       - soundpilot-engine-extraction
