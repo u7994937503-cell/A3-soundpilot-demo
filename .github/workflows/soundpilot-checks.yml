@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - soundpilot-engine-extraction
+      - iphone-audio-preview
   pull_request:
     branches:
       - soundpilot-engine-extraction
+      - main
 
 jobs:
   test:
