@@ -68,6 +68,15 @@ try {
   assert.ok(recordings[2].volume > 0.3, "The real sea recording should follow the Surface wave intensity");
   const appSource = await page.evaluate(async () => (await fetch("/app.js")).text());
   assert.match(appSource, /if \(mode === "surface"\) layers\.wave = 0/, "Synthetic Surface waves must be muted when the real sea recording is active");
+  await page.getByRole("button", { name: /Coast/ }).click();
+  await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Now listening to Coast."));
+  const coastTracks = await page.evaluate(() => window.__birdAudioInstances.map(({ src, loop, volume, paused, playCount }) => ({ src, loop, volume, paused, playCount })));
+  assert.equal(coastTracks.length, 4, "Coast should add one dedicated real shoreline recording");
+  assert.ok(coastTracks[3].src.includes("On_a_pebble_beach.ogg.mp3"), "Coast should use the public-domain pebble beach field recording");
+  assert.ok(coastTracks[3].loop && !coastTracks[3].paused && coastTracks[3].playCount === 1);
+  assert.ok(coastTracks[3].volume > 0.3, "The Coast shore recording should follow its own slider");
+  assert.ok(coastTracks.slice(0, 3).every((track) => track.paused), "Surface recordings must stop when Coast is selected");
+  assert.match(appSource, /if \(mode === "coast"\) layers\.shore = 0/, "Synthetic Coast surf must be muted when the field recording is active");
   const events = await page.evaluate(() => window.__audioSessionEvents);
   assert.deepEqual(events.slice(0, 2), ["session:playback", "resume"], "Playback session must be requested before AudioContext resumes");
   assert.equal(await page.evaluate(() => navigator.audioSession.type), "playback");
