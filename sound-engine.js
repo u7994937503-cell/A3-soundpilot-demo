@@ -76,6 +76,7 @@ export class SoundPilotEngine {
     }
 
     const time = this.context.currentTime;
+    const life = values.life ?? 0;
     for (const node of this.nodes) {
       let amount = 0;
       if (this.environment === "surface") {
@@ -86,19 +87,19 @@ export class SoundPilotEngine {
       } else if (this.environment === "coast") {
         if (node.key === "pink-900") amount = values.shore * 0.13;
         if (node.key === "brown-180") amount = values.breeze * 0.07;
-        if (node.key === "pink-2600") amount = values.life * 0.035;
-        if (node.key === "tone-226") amount = values.life * 0.012;
+        if (node.key === "pink-2600") amount = life * 0.035;
+        if (node.key === "tone-226") amount = life * 0.012;
       } else {
         if (node.key === "brown-180") amount = values.depth * 0.12;
         if (node.key === "pink-900") amount = values.current * 0.07;
-        if (node.key === "pink-2600") amount = values.life * 0.025;
+        if (node.key === "pink-2600") amount = life * 0.025;
         if (node.key === "tone-118") amount = values.depth * 0.018;
         if (node.key === "tone-174") amount = values.current * 0.012;
-        if (node.key === "pulse") amount = values.life * 0.014;
+        if (node.key === "pulse") amount = life * 0.014;
       }
       if (node.gain) {
         node.gain.gain.setTargetAtTime(
-          node.key === "pulse" ? values.life * 0.014 : amount,
+          node.key === "pulse" ? life * 0.014 : amount,
           time,
           0.25,
         );
@@ -106,13 +107,13 @@ export class SoundPilotEngine {
     }
 
     if (this.lifeLfoDepth) {
-      this.lifeLfoDepth.gain.setTargetAtTime(values.life * 0.010, time, 0.35);
+      this.lifeLfoDepth.gain.setTargetAtTime(life * 0.010, time, 0.35);
     }
     if (this.lifeLfoFastDepthA) {
-      this.lifeLfoFastDepthA.gain.setTargetAtTime(values.life * 0.0028, time, 0.22);
+      this.lifeLfoFastDepthA.gain.setTargetAtTime(life * 0.0028, time, 0.22);
     }
     if (this.lifeLfoFastDepthB) {
-      this.lifeLfoFastDepthB.gain.setTargetAtTime(values.life * 0.0021, time, 0.28);
+      this.lifeLfoFastDepthB.gain.setTargetAtTime(life * 0.0021, time, 0.28);
     }
   }
 
