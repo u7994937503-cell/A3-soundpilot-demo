@@ -101,7 +101,7 @@ export class SoundPilotEngine {
       }
       if (node.gain) {
         node.gain.gain.setTargetAtTime(
-          node.key === "pulse" ? life * 0.014 : amount,
+          node.key === "pulse" ? life * 0.025 : amount,
           time,
           0.25,
         );
