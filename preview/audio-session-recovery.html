@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#142d27">
+<title>SoundPilot · Audio Session Recovery Test</title>
+<style>
+:root{color-scheme:dark;--bg:#10251f;--panel:#1b3931;--cream:#eee8d8;--muted:#b9c9bd;--accent:#b9d5c5;--line:#49675b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#31584b 0,#172f28 42%,#0d1d19 100%);color:var(--cream);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(680px,100%);margin:auto;padding:28px 18px 48px}
+a{color:var(--accent)}
+.panel{margin-top:24px;padding:22px;border:1px solid var(--line);border-radius:20px;background:#1b3931}
+h1{font:400 clamp(1.8rem,6vw,2.7rem) Georgia,serif}
+p{color:var(--muted)}
+button{border:0;border-radius:999px;padding:14px 22px;background:#dce9dc;color:#17352d;font:600 1rem system-ui;cursor:pointer}
+button:disabled{opacity:.6}
+#status{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.small{font-size:.86rem}
+</style>
+</head>
+<body>
+<main>
+<p><a href="./audio-check.html">← Back to the basic audio output check</a></p>
+<h1>Audio session recovery test</h1>
+<p>This isolated test checks whether cycling the iPhone browser audio session restores audible output. It does not use or modify the Ocean in Motion sound engine.</p>
+<section class="panel">
+<p><strong>Test:</strong> tap once and listen for one short tone. If the browser exposes the Audio Session API, the page briefly switches the session from ambient to playback before measuring the test signal.</p>
+<button id="test" type="button">Run recovery test</button>
+<div id="status" role="status" aria-live="polite">Ready. No test has run yet.</div>
+<p class="small">The signal meter measures audio inside the browser, not the physical speaker. The important result is whether the short tone becomes audible after the session change.</p>
+</section>
+</main>
+<script>
+const button = document.getElementById("test");
+const status = document.getElementById("status");
+
+button.addEventListener("click", () => {
+  button.disabled = true;
+  status.textContent = "Preparing isolated audio-session test…";
+  let context;
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) throw new Error("This browser does not expose Web Audio.");
+
+    const session = navigator.audioSession || null;
+    const initialType = session ? session.type : "unavailable";
+    let sessionNote = "Audio Session API: unavailable; no session change was attempted.";
+
+    if (session) {
+      try {
+        session.type = "ambient";
+        sessionNote = "Audio Session API: supported; requested ambient, then playback.";
+      } catch (error) {
+        sessionNote = "Audio Session API exists, but changing its type failed: " + (error && error.message ? error.message : String(error));
+      }
+    }
+
+    context = new AudioContextClass();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const analyser = context.createAnalyser();
+    const samples = new Float32Array(analyser.fftSize);
+
+    oscillator.type = "sine";
+    oscillator.frequency.value = 440;
+    analyser.fftSize = 2048;
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.06);
+    gain.gain.setValueAtTime(0.12, context.currentTime + 1.15);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 1.45);
+    oscillator.connect(gain).connect(analyser).connect(context.destination);
+
+    const resumePromise = context.resume();
+    oscillator.start();
+    oscillator.stop(context.currentTime + 1.5);
+
+    let peakRms = 0;
+    const startedAt = performance.now();
+    const measure = () => {
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+      peakRms = Math.max(peakRms, Math.sqrt(sum / samples.length));
+      if (performance.now() - startedAt < 1750) {
+        requestAnimationFrame(measure);
+      } else {
+        status.textContent =
+          sessionNote +
+          "\nInitial session type: " + initialType +
+          "\nFinal session type: " + (session ? session.type : "unavailable") +
+          "\nAudioContext state: " + context.state +
+          "\nSample rate: " + context.sampleRate + " Hz" +
+          "\nPeak signal RMS: " + peakRms.toFixed(5) +
+          "\n" + (peakRms > 0.005
+            ? "A signal was generated inside the browser. Compare whether this tone was audible."
+            : "No meaningful signal was measured inside the browser.");
+        button.disabled = false;
+      }
+    };
+
+    const startMeasurement = () => requestAnimationFrame(measure);
+    if (session) {
+      setTimeout(() => {
+        try {
+          session.type = "playback";
+          sessionNote += " Session changed ambient → playback.";
+        } catch (error) {
+          sessionNote += " Playback session change failed: " + (error && error.message ? error.message : String(error));
+        }
+        resumePromise.then(startMeasurement).catch((error) => {
+          status.textContent = sessionNote + "\nAudioContext resume failed: " + (error && error.message ? error.message : String(error));
+          button.disabled = false;
+        });
+      }, 0);
+    } else {
+      resumePromise.then(startMeasurement).catch((error) => {
+        status.textContent = sessionNote + "\nAudioContext resume failed: " + (error && error.message ? error.message : String(error));
+        button.disabled = false;
+      });
+    }
+  } catch (error) {
+    status.textContent = "Recovery test failed: " + (error && error.message ? error.message : String(error));
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

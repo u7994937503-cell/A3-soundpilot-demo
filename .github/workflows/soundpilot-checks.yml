@@ -5,6 +5,7 @@ on:
     branches:
       - soundpilot-engine-extraction
       - iphone-audio-preview
+      - audio-session-recovery-test
   pull_request:
     branches:
       - soundpilot-engine-extraction
@@ -31,3 +32,7 @@ jobs:
         run: node tests/soundpilot.browser.mjs
       - name: Run SoundPilot WebKit checks
         run: BROWSER=webkit node tests/soundpilot.browser.mjs
+      - name: Run audio-session recovery page checks
+        run: node tests/audio-session-recovery.browser.mjs
+      - name: Run audio-session recovery WebKit checks
+        run: BROWSER=webkit node tests/audio-session-recovery.browser.mjs
