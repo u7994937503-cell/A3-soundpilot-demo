@@ -21,6 +21,7 @@ const presets = {
 const engine = new SoundPilotEngine();
 let mode = "surface";
 let playing = false;
+let starting = false;
 let playbackRequest = 0;
 let values = {};
 
@@ -221,6 +222,8 @@ function buildControls() {
 async function pausePlayback(message) {
   playbackRequest += 1;
   playing = false;
+  starting = false;
+  playButton.disabled = false;
   playButton.textContent = "Begin listening";
   status.textContent = message;
   await engine.stop();
@@ -231,7 +234,11 @@ playButton.addEventListener("click", async () => {
     await pausePlayback("Sound paused. Your layer settings are kept.");
     return;
   }
+  if (starting) return;
 
+  starting = true;
+  playButton.disabled = true;
+  playButton.textContent = "Starting audio…";
   const request = ++playbackRequest;
   try {
     engine.setEnvironment(mode);
@@ -251,6 +258,11 @@ playButton.addEventListener("click", async () => {
     playing = false;
     playButton.textContent = "Begin listening";
     status.textContent = "Audio could not start in this browser. Please try again.";
+  } finally {
+    if (request === playbackRequest) {
+      starting = false;
+      playButton.disabled = false;
+    }
   }
 });
 
