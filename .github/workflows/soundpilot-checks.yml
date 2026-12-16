@@ -18,5 +18,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run SoundPilot tests
+      - name: Run SoundPilot unit tests
         run: node --test
+      - name: Install Playwright and Chromium
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Run SoundPilot browser checks
+        run: node tests/soundpilot.browser.mjs
