@@ -59,18 +59,22 @@ try {
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Surface.") || document.querySelector("#status").textContent.startsWith("Audio could not start"));
   assert.match(await page.locator("#status").textContent(), /^Listening to Surface\./);
   const recordings = await page.evaluate(() => window.__birdAudioInstances.map(({ src, loop, volume, paused, playCount }) => ({ src, loop, volume, paused, playCount })));
-  assert.equal(recordings.length, 2, "Surface should use two real bird recordings");
+  assert.equal(recordings.length, 3, "Surface should use two real bird recordings and one real sea recording");
   assert.ok(recordings[0].src.includes("Birds_chirping_in_a_garden.ogg.mp3"));
   assert.ok(recordings[1].src.includes("Gull_1.ogg.mp3"));
+  assert.ok(recordings[2].src.includes("Sea_waves.wav.mp3"), "Surface waves should use the selected real sea recording");
   assert.ok(recordings.every((track) => track.loop && !track.paused && track.playCount === 1));
   assert.ok(recordings[0].volume > recordings[1].volume, "Birdsong should sit in front of the quieter gull calls");
+  assert.ok(recordings[2].volume > 0.3, "The real sea recording should follow the Surface wave intensity");
+  const surfaceMix = await page.evaluate(() => window.__soundPilotTest?.engine?.layers?.wave);
+  assert.notEqual(surfaceMix, 62, "Synthetic waves must not be mixed over the real sea recording");
   const events = await page.evaluate(() => window.__audioSessionEvents);
   assert.deepEqual(events.slice(0, 2), ["session:playback", "resume"], "Playback session must be requested before AudioContext resumes");
   assert.equal(await page.evaluate(() => navigator.audioSession.type), "playback");
   assert.deepEqual(errors, [], "Preview should not emit uncaught JavaScript errors");
   await page.getByRole("button", { name: "Pause listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."));
-  assert.equal(await page.evaluate(() => window.__birdAudioInstances.every((track) => track.paused)), true, "Bird recordings must pause with the soundscape");
+  assert.equal(await page.evaluate(() => window.__birdAudioInstances.every((track) => track.paused)), true, "All field recordings must pause with the soundscape");
 
   assert.deepEqual(errors, [], "Preview should not emit uncaught JavaScript errors");
   process.stdout.write((process.env.BROWSER === "webkit" ? "WebKit" : "Chromium") + " audio-session and bird-call preview checks passed.\\n");
