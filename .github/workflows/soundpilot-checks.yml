@@ -11,6 +11,7 @@ on:
       - real-bird-recordings-preview-20261216
       - surface-real-waves-ab-preview
       - real-sea-recording-preview
+      - coast-soundscape-preview
   pull_request:
     branches:
       - soundpilot-engine-extraction
