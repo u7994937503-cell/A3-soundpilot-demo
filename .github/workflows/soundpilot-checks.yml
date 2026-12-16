@@ -1,0 +1,22 @@
+name: SoundPilot branch checks
+
+on:
+  push:
+    branches:
+      - soundpilot-engine-extraction
+  pull_request:
+    branches:
+      - soundpilot-engine-extraction
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run SoundPilot tests
+        run: node --test
