@@ -13,6 +13,8 @@
  *   engine.dispose();
  */
 
+const MIX_OUTPUT_GAIN = 7;
+
 const ENVIRONMENTS = {
   surface: {
     items: [["wave", 62], ["wind", 38], ["birds", 24]],
@@ -26,7 +28,7 @@ const ENVIRONMENTS = {
 };
 
 export class SoundPilotEngine {
-  constructor({ masterVolume = 0.62 } = {}) {
+  constructor({ masterVolume = 0.78 } = {}) {
     this.masterVolume = masterVolume;
     this.context = null;
     this.master = null;
@@ -101,7 +103,7 @@ export class SoundPilotEngine {
       }
       if (node.gain) {
         node.gain.gain.setTargetAtTime(
-          node.key === "pulse" ? life * 0.014 : amount,
+          Math.min((node.key === "pulse" ? life * 0.014 : amount) * MIX_OUTPUT_GAIN, 0.9),
           time,
           0.25,
         );
@@ -109,13 +111,13 @@ export class SoundPilotEngine {
     }
 
     if (this.lifeLfoDepth) {
-      this.lifeLfoDepth.gain.setTargetAtTime(life * 0.010, time, 0.35);
+      this.lifeLfoDepth.gain.setTargetAtTime(life * 0.010 * MIX_OUTPUT_GAIN, time, 0.35);
     }
     if (this.lifeLfoFastDepthA) {
-      this.lifeLfoFastDepthA.gain.setTargetAtTime(life * 0.0028, time, 0.22);
+      this.lifeLfoFastDepthA.gain.setTargetAtTime(life * 0.0028 * MIX_OUTPUT_GAIN, time, 0.22);
     }
     if (this.lifeLfoFastDepthB) {
-      this.lifeLfoFastDepthB.gain.setTargetAtTime(life * 0.0021, time, 0.28);
+      this.lifeLfoFastDepthB.gain.setTargetAtTime(life * 0.0021 * MIX_OUTPUT_GAIN, time, 0.28);
     }
   }
 
