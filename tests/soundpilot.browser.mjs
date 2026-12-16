@@ -57,7 +57,16 @@ try {
   assert.equal(await page.locator("#underwater-life").inputValue(), "30");
 
   await page.getByRole("button", { name: "Begin listening" }).click();
-  await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Underwater."), null, { timeout: 10000 });
+  await page.waitForFunction(() => {
+    const status = document.querySelector("#status").textContent;
+    return status.startsWith("Listening to Underwater.") ||
+      status.startsWith("Audio could not start");
+  }, null, { timeout: 10000 });
+  assert.equal(
+    await page.locator("#status").textContent().then((value) => value.startsWith("Listening to Underwater.")),
+    true,
+    `Audio start failed in browser: ${await page.locator("#status").textContent()}`,
+  );
   await page.getByRole("button", { name: "Pause listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."), null, { timeout: 5000 });
 
