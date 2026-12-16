@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - soundpilot-engine-extraction
+      - audio-output-level-test
   pull_request:
     branches:
       - soundpilot-engine-extraction
