@@ -84,6 +84,24 @@ try {
   await page.getByRole("button", { name: "Pause listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."), null, { timeout: 5000 });
 
+  // Backgrounding the page should pause audio and leave a usable resume control.
+  await page.getByRole("button", { name: "Begin listening" }).click();
+  await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Underwater."));
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Playback paused because the page went into the background."));
+  assert.equal(await page.getByRole("button", { name: "Begin listening" }).count(), 1);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: false });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.getByRole("button", { name: "Begin listening" }).click();
+  await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Underwater."));
+  await page.getByRole("button", { name: "Pause listening" }).click();
+  await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."));
+
   for (const width of [820, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.waitForTimeout(150);
