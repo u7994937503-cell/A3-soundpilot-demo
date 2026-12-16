@@ -46,12 +46,15 @@ try {
   assert.equal(await page.locator("#controls input[type=range]").count(), 3);
 
   const life = page.locator("#underwater-life");
-  await life.fill("75");
+  await life.evaluate((slider) => {
+    slider.value = "75";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   assert.equal(await life.inputValue(), "75");
-  assert.equal(await life.locator("xpath=..").locator("output").textContent(), "75");
+  assert.equal(await life.locator("xpath=..").locator("output").getAttribute("value"), "75");
 
   await page.getByRole("button", { name: "Reset layers" }).click();
-  assert.equal(await life.inputValue(), "30");
+  assert.equal(await page.locator("#underwater-life").inputValue(), "30");
 
   await page.getByRole("button", { name: "Begin listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Underwater."), null, { timeout: 10000 });
