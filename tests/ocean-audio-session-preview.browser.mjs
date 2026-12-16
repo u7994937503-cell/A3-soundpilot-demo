@@ -10,7 +10,7 @@ const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; cha
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
-    const relative = pathname === "/" ? "preview/index.html" : pathname.slice(1);
+    const relative = pathname === "/" ? "preview/index.html" : path.join("preview", pathname.slice(1));
     const file = path.resolve(root, relative);
     assert.ok(file.startsWith(root + path.sep));
     response.writeHead(200, { "content-type": mime[path.extname(file)] || "application/octet-stream" });
