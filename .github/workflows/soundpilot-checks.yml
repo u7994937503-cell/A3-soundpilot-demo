@@ -44,3 +44,7 @@ jobs:
         run: node tests/ocean-audio-session-preview.browser.mjs
       - name: Run Ocean audio-session preview WebKit checks
         run: BROWSER=webkit node tests/ocean-audio-session-preview.browser.mjs
+      - name: Run Surface real-wave comparison checks
+        run: node tests/surface-real-waves-preview.browser.mjs
+      - name: Run Surface real-wave comparison WebKit checks
+        run: BROWSER=webkit node tests/surface-real-waves-preview.browser.mjs
