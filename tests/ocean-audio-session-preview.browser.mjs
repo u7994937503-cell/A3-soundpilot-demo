@@ -47,14 +47,14 @@ try {
   await page.getByRole("button", { name: /Underwater/ }).click();
   await page.getByRole("button", { name: "Begin listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Underwater.") || document.querySelector("#status").textContent.startsWith("Audio could not start"));
-  assert.match(await page.locator("#status").textContent(), /^Listening to Underwater\\./);
+  assert.match(await page.locator("#status").textContent(), /^Listening to Underwater\./);
   const events = await page.evaluate(() => window.__audioSessionEvents);
   assert.deepEqual(events.slice(0, 2), ["session:playback", "resume"], "Playback session must be requested before AudioContext resumes");
   assert.equal(await page.evaluate(() => navigator.audioSession.type), "playback");
   assert.deepEqual(errors, [], "Preview should not emit uncaught JavaScript errors");
   await page.getByRole("button", { name: "Pause listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."));
-  process.stdout.write((process.env.BROWSER === "webkit" ? "WebKit" : "Chromium") + " audio-session preview checks passed.\\n");
+  process.stdout.write((process.env.BROWSER === "webkit" ? "WebKit" : "Chromium") + " audio-session preview checks passed.\n");
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve) => server.close(resolve));
