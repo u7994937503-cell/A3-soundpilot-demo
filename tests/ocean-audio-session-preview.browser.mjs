@@ -56,7 +56,7 @@ try {
   });
   await page.getByRole("button", { name: /Surface/ }).click();
   await page.getByRole("button", { name: "Begin listening" }).click();
-  await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Underwater.") || document.querySelector("#status").textContent.startsWith("Audio could not start"));
+  await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Listening to Surface.") || document.querySelector("#status").textContent.startsWith("Audio could not start"));
   assert.match(await page.locator("#status").textContent(), /^Listening to Surface\./);
   const recordings = await page.evaluate(() => window.__birdAudioInstances.map(({ src, loop, volume, paused, playCount }) => ({ src, loop, volume, paused, playCount })));
   assert.equal(recordings.length, 2, "Surface should use two real bird recordings");
