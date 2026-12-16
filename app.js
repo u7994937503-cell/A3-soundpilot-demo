@@ -232,8 +232,10 @@ playButton.addEventListener("click", async () => {
     await engine.start();
     playing = true;
     playButton.textContent = "Pause listening";
+    delete status.dataset.audioError;
     status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.`;
   } catch (error) {
+    status.dataset.audioError = error instanceof Error ? error.message : String(error);
     playing = false;
     playButton.textContent = "Begin listening";
     status.textContent = "Audio could not start in this browser. Please try again.";
