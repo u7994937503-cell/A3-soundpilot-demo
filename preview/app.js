@@ -19,6 +19,46 @@ const presets = {
 };
 
 const engine = new SoundPilotEngine();
+
+// Authentic field recordings, hosted by Wikimedia Commons (both public domain / CC0).
+// The longer birdsong is the foreground layer; the short herring-gull call sits farther back.
+const birdRecordings = [
+  {
+    name: "Garden birdsong",
+    src: "https://upload.wikimedia.org/wikipedia/commons/transcoded/2/2f/Birds_chirping_in_a_garden.ogg/Birds_chirping_in_a_garden.ogg.mp3",
+    weight: 0.72,
+  },
+  {
+    name: "Herring gull",
+    src: "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/43/Gull_1.ogg/Gull_1.ogg.mp3",
+    weight: 0.28,
+  },
+].map((recording) => {
+  const audio = new Audio(recording.src);
+  audio.preload = "auto";
+  audio.loop = true;
+  audio.volume = 0;
+  return { ...recording, audio };
+});
+
+function updateBirdRecordingMix() {
+  const intensity = Math.max(0, Math.min(100, values["surface-birds"] ?? 24)) / 100;
+  for (const recording of birdRecordings) {
+    recording.audio.volume = intensity * recording.weight;
+  }
+}
+
+function startBirdRecordings() {
+  updateBirdRecordingMix();
+  return Promise.allSettled(birdRecordings.map(({ audio }) => audio.play()));
+}
+
+function pauseBirdRecordings() {
+  for (const { audio } of birdRecordings) {
+    audio.pause();
+    audio.currentTime = 0;
+  }
+}
 let mode = "surface";
 let playing = false;
 let starting = false;
@@ -205,6 +245,7 @@ function buildControls() {
       values[id] = Number(slider.value);
       labelElement.querySelector("output").value = slider.value;
       engine.setLayers(currentLayerValues());
+      updateBirdRecordingMix();
       renderOcean();
     });
 
@@ -233,6 +274,7 @@ async function pausePlayback(message) {
   playButton.disabled = false;
   playButton.textContent = "Begin listening";
   status.textContent = message;
+  pauseBirdRecordings();
   await engine.stop();
 }
 
@@ -261,7 +303,10 @@ playButton.addEventListener("click", async () => {
       // The API is optional; browsers without it keep the normal Web Audio path.
     }
 
+    const birdPlayback = mode === "surface" ? startBirdRecordings() : Promise.resolve([]);
     await engine.start();
+    const birdResults = await birdPlayback;
+    const birdFailures = birdResults.filter((result) => result.status === "rejected").length;
     if (request !== playbackRequest || document.hidden) {
       await engine.stop();
       return;
@@ -270,11 +315,12 @@ playButton.addEventListener("click", async () => {
     renderOcean();
     playButton.textContent = "Pause listening";
     delete status.dataset.audioError;
-    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.`;
+    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.` + (mode === "surface" && birdFailures ? " Bird recordings could not load; check the connection." : "");
   } catch (error) {
     if (request !== playbackRequest) return;
     status.dataset.audioError = error instanceof Error ? error.message : String(error);
     playing = false;
+    pauseBirdRecordings();
     playButton.textContent = "Begin listening";
     status.textContent = "Audio could not start in this browser. Please try again.";
   } finally {
@@ -305,6 +351,8 @@ document.querySelectorAll(".env").forEach((button) => {
     engine.setEnvironment(mode);
     buildControls();
     if (playing) {
+      if (mode === "surface") void startBirdRecordings();
+      else pauseBirdRecordings();
       status.textContent = `Now listening to ${presets[mode].title}. Shape the layers below.`;
     }
   });
