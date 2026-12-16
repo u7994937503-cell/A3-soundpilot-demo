@@ -136,6 +136,9 @@ export class SoundPilotEngine {
           this.context = null;
           this.master = null;
           this.nodes = [];
+          this.birdAssetsLoaded = false;
+          this.birdAssetsLoading = null;
+          this.birdRecordingsAvailable = 0;
           this.lifeLfoDepth = null;
           this.lifeLfoFastDepthA = null;
           this.lifeLfoFastDepthB = null;
