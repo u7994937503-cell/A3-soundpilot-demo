@@ -60,7 +60,8 @@ try {
   // Delay AudioContext.resume so the startup-lock state can be observed deterministically.
   await page.evaluate(() => {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    const originalResume = AudioContextClass.prototype.resume;
+    window.__originalAudioContextResume = AudioContextClass.prototype.resume;
+    const originalResume = window.__originalAudioContextResume;
     AudioContextClass.prototype.resume = function () {
       return new Promise((resolve, reject) => {
         setTimeout(() => originalResume.call(this).then(resolve, reject), 300);
@@ -78,7 +79,8 @@ try {
   await page.evaluate(() => {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     // Restore the native method after the controlled startup delay.
-    delete AudioContextClass.prototype.resume;
+    AudioContextClass.prototype.resume = window.__originalAudioContextResume;
+    delete window.__originalAudioContextResume;
   });
   assert.equal(
     await page.locator("#status").textContent().then((value) => value.startsWith("Listening to Underwater.")),
