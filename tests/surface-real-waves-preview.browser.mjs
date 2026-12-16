@@ -85,8 +85,7 @@ try {
   assert.equal(state.wave, 0, "The synthetic wave layer must be muted for a fair A/B comparison");
   assert.ok(state.volume > 0, "The real recording must have an audible slider-controlled level");
 
-  await page.locator("#waveLevel").fill("80");
-  await page.locator("#waveLevel").dispatchEvent("input");
+  await page.locator("#waveLevel").evaluate((slider) => { slider.value = "80"; slider.dispatchEvent(new Event("input", { bubbles: true })); });
   state = await page.evaluate(() => ({
     waveLevel: window.__surfaceWaveTest.waveLevel,
     volume: window.__audioInstances[2].volume,
