@@ -188,14 +188,14 @@ export class SoundPilotEngine {
     this._makeTone(310);
 
     const pulse = this._makeTone(72);
-    pulse.gain.gain.value = 0;
+    pulse.gain.value = 0;
 
     const slow = this.context.createOscillator();
     slow.type = "sine";
     slow.frequency.value = 0.17;
     this.lifeLfoDepth = this.context.createGain();
     this.lifeLfoDepth.gain.value = 0;
-    slow.connect(this.lifeLfoDepth).connect(pulse.gain.gain);
+    slow.connect(this.lifeLfoDepth).connect(pulse.gain);
     slow.start();
 
     const fastA = this.context.createOscillator();
@@ -203,7 +203,7 @@ export class SoundPilotEngine {
     fastA.frequency.value = 0.71;
     this.lifeLfoFastDepthA = this.context.createGain();
     this.lifeLfoFastDepthA.gain.value = 0;
-    fastA.connect(this.lifeLfoFastDepthA).connect(pulse.gain.gain);
+    fastA.connect(this.lifeLfoFastDepthA).connect(pulse.gain);
     fastA.start(this.context.currentTime + 0.19);
 
     const fastB = this.context.createOscillator();
@@ -211,7 +211,7 @@ export class SoundPilotEngine {
     fastB.frequency.value = 1.09;
     this.lifeLfoFastDepthB = this.context.createGain();
     this.lifeLfoFastDepthB.gain.value = 0;
-    fastB.connect(this.lifeLfoFastDepthB).connect(pulse.gain.gain);
+    fastB.connect(this.lifeLfoFastDepthB).connect(pulse.gain);
     fastB.start(this.context.currentTime + 0.63);
 
     this.nodes.push({ pulse: true, gain: pulse, key: "pulse" });
