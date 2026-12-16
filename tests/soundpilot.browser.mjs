@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mime = {
@@ -30,7 +30,8 @@ const server = createServer(async (request, response) => {
 await new Promise((resolve) => server.listen(4173, "127.0.0.1", resolve));
 let browser;
 try {
-  browser = await chromium.launch({ headless: true });
+  const browserType = process.env.BROWSER === "webkit" ? webkit : chromium;
+  browser = await browserType.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -96,7 +97,7 @@ try {
   }
 
   assert.deepEqual(pageErrors, [], "The page should not emit uncaught JavaScript errors");
-  console.log("Browser checks passed: load, environments, sliders, reset, audio start/pause, tablet and mobile layout.");
+  console.log(`${process.env.BROWSER === "webkit" ? "WebKit" : "Chromium"} checks passed: load, environments, sliders, reset, audio start/pause, tablet and mobile layout.`);
 } finally {
   if (browser) await browser.close();
   await new Promise((resolve) => server.close(resolve));
