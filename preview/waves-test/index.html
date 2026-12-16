@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#142d27">
+<title>OCEAN IN MOTION — Surface Wave Comparison</title>
+<style>
+:root{color-scheme:dark;--bg:#10251f;--panel:#1b3931;--cream:#eee8d8;--muted:#b9c9bd;--accent:#b9d5c5;--line:#49675b}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 0%,#31584b 0,#172f28 42%,#0d1d19 100%);color:var(--cream);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+main{width:min(760px,100%);margin:auto;padding:28px 18px 48px}
+header{text-align:center;padding:18px 0 24px}
+.eyebrow{letter-spacing:.2em;text-transform:uppercase;font-size:.7rem;color:var(--accent)}
+h1{font:400 clamp(1.9rem,7vw,3.2rem) Georgia,serif;letter-spacing:.1em;margin:12px 0}
+.subtitle{color:var(--muted);font:italic 1.1rem Georgia,serif}
+.panel{background:linear-gradient(145deg,rgba(35,71,62,.94),rgba(21,46,39,.96));border:1px solid var(--line);border-radius:22px;padding:22px;margin:18px 0;box-shadow:0 18px 50px #06120f55}
+.notice{border:1px solid #b9d5c5;border-radius:12px;padding:12px 14px;color:#dce9dc;font-size:.88rem;text-align:center}
+h2{font:400 1.4rem Georgia,serif;margin:0 0 8px}
+p{color:var(--muted)}
+.sources{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}
+.source{border:1px solid #6d8b7b;background:#17352d;color:var(--cream);border-radius:14px;padding:14px 10px;font:inherit}
+.source[aria-pressed=true]{background:#d8e5d9;color:#18362d;border-color:#d8e5d9}
+.source small{display:block;font-size:.75rem;opacity:.8;margin-top:4px}
+.control{background:#10271f99;border:1px solid #3c5d50;border-radius:15px;padding:16px;margin:18px 0}
+.control label{display:flex;justify-content:space-between;gap:8px}
+output{color:var(--accent);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#c5ddca;margin:15px 0 4px}
+.transport{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:22px}
+button{cursor:pointer}
+.primary,.secondary{border-radius:999px;padding:12px 22px;font:inherit}
+.primary{border:0;background:#dce9dc;color:#17352d;font-weight:650;min-width:170px}
+.secondary{border:1px solid #7d9a89;background:transparent;color:var(--cream)}
+.status{color:var(--muted);font-size:.88rem;text-align:center;min-height:1.5em;margin-top:14px}
+.credit{font-size:.78rem;line-height:1.5;margin-top:22px}
+a{color:#dce9dc}
+@media(max-width:520px){main{padding:18px 14px 36px}.panel{padding:17px}.sources{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="eyebrow">FORMA STUDIO · ISOLATED SOUND TEST</div>
+<h1>OCEAN IN MOTION</h1>
+<div class="subtitle">Surface — two ways to hear the waves</div>
+</header>
+<section class="panel" aria-label="Surface wave comparison">
+<div class="notice">EXPERIMENTAL A/B TEST — the existing preview and its sound are unchanged. Switch between the current mix and an optional real sea recording.</div>
+<div class="sources" role="group" aria-label="Choose wave source">
+<button class="source" id="originalSource" aria-pressed="true">Current mix<small>Existing synthesized waves + the same real birds</small></button>
+<button class="source" id="recordedSource" aria-pressed="false">Real sea recording<small>Field recording replaces only the synthesized wave layer</small></button>
+</div>
+<div class="control">
+<h2>Wave intensity</h2>
+<label for="waveLevel"><span>Adjust the waves</span><output id="waveValue">62</output></label>
+<input id="waveLevel" type="range" min="0" max="100" value="62">
+</div>
+<div class="transport">
+<button class="primary" id="playButton">Begin listening</button>
+<button class="secondary" id="resetButton">Reset</button>
+</div>
+<div class="status" id="status" aria-live="polite">Choose a wave source, then press Begin listening.</div>
+<p class="credit">Both versions keep the same bird recordings. The real-wave option uses “Sea waves.wav” by Ganesh Mohan T, a 21-second field recording of waves hitting the shore, shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Sea_waves.wav" target="_blank" rel="noreferrer">Recording and attribution</a>.</p>
+</section>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
