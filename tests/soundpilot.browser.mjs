@@ -41,6 +41,18 @@ try {
   assert.equal(await page.locator(".env").count(), 3);
   assert.equal(await page.locator("#oceanCanvas").evaluate((canvas) => canvas.width > 0), true);
 
+  // The ocean canvas should not keep requesting frames while playback is idle.
+  await page.evaluate(() => {
+    window.__rafRequests = 0;
+    const nativeRequestAnimationFrame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => {
+      window.__rafRequests += 1;
+      return nativeRequestAnimationFrame(callback);
+    };
+  });
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.__rafRequests), 0, "Idle canvas should not continuously redraw");
+
   await page.getByRole("button", { name: /Underwater/ }).click();
   assert.equal(await page.locator('[data-mode="underwater"]').getAttribute("aria-pressed"), "true");
   assert.equal(await page.locator("#modeTitle").textContent(), "Underwater");
@@ -87,6 +99,7 @@ try {
     true,
     `Audio start failed in browser: ${await page.locator("#status").textContent()} (cause: ${await page.locator("#status").getAttribute("data-audio-error")})`,
   );
+  assert.ok(await page.evaluate(() => window.__rafRequests) > 0, "Canvas should animate during playback");
   // Switching environments and changing a layer must remain live during playback.
   await page.getByRole("button", { name: /Coast/ }).click();
   assert.equal(await page.locator("#status").textContent().then((value) => value.startsWith("Now listening to Coast.")), true);
@@ -102,6 +115,10 @@ try {
 
   await page.getByRole("button", { name: "Pause listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."), null, { timeout: 5000 });
+  await page.waitForTimeout(100);
+  const pausedFrameCount = await page.evaluate(() => window.__rafRequests);
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.__rafRequests), pausedFrameCount, "Canvas should stop requesting frames after playback pauses");
 
   // Backgrounding the page should pause audio and leave a usable resume control.
   await page.getByRole("button", { name: "Begin listening" }).click();
