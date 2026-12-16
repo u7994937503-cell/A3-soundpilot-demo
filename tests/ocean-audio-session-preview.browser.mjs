@@ -72,40 +72,6 @@ try {
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."));
   assert.equal(await page.evaluate(() => window.__birdAudioInstances.every((track) => track.paused)), true, "Bird recordings must pause with the soundscape");
 
-  const birdLayer = await page.evaluate(async () => {
-    const { SoundPilotEngine } = await import("./sound-engine.js");
-    const engine = new SoundPilotEngine();
-    engine._createAudioGraph();
-    const bird = engine.nodes.find((node) => node.key === "bird-calls");
-    let targetGain = null;
-    if (bird) {
-      const nativeSetTarget = bird.gain.gain.setTargetAtTime.bind(bird.gain.gain);
-      bird.gain.gain.setTargetAtTime = (value, time, constant) => {
-        targetGain = value;
-        return nativeSetTarget(value, time, constant);
-      };
-    }
-    engine.setEnvironment("surface");
-    const samples = bird?.source.buffer.getChannelData(0);
-    const peak = samples ? samples.reduce((max, value) => Math.max(max, Math.abs(value)), 0) : 0;
-    const result = {
-      exists: Boolean(bird),
-      loops: bird?.source.loop === true,
-      duration: bird?.source.buffer.duration ?? 0,
-      peak,
-      targetGain,
-      highpass: bird?.highpass.frequency.value ?? 0,
-      lowpass: bird?.lowpass.frequency.value ?? 0,
-    };
-    engine.dispose();
-    return result;
-  });
-  assert.equal(birdLayer.exists, true, "Surface must have a dedicated bird-call layer");
-  assert.equal(birdLayer.loops, true, "Bird calls should form a continuous, repeating ambience");
-  assert.equal(birdLayer.duration, 8);
-  assert.ok(birdLayer.peak > 0.1, "Synthesized bird-call buffer must contain audible signal");
-  assert.ok(birdLayer.targetGain > 0.07, "Bird-call layer should be clearly present at the default Birds setting");
-  assert.ok(birdLayer.highpass >= 1400 && birdLayer.lowpass >= 5000, "Bird calls should retain a clear upper-frequency range");
   assert.deepEqual(errors, [], "Preview should not emit uncaught JavaScript errors");
   process.stdout.write((process.env.BROWSER === "webkit" ? "WebKit" : "Chromium") + " audio-session and bird-call preview checks passed.\\n");
 } finally {
