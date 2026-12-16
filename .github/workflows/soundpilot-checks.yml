@@ -1,0 +1,31 @@
+name: SoundPilot branch checks
+
+on:
+  push:
+    branches:
+      - soundpilot-engine-extraction
+  pull_request:
+    branches:
+      - soundpilot-engine-extraction
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run SoundPilot unit tests
+        run: node --test
+      - name: Install Playwright and Chromium
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium webkit
+      - name: Run SoundPilot browser checks
+        run: node tests/soundpilot.browser.mjs
+      - name: Run SoundPilot WebKit checks
+        run: BROWSER=webkit node tests/soundpilot.browser.mjs
