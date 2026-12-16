@@ -24,6 +24,8 @@ jobs:
         run: |
           npm init -y
           npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
       - name: Run SoundPilot browser checks
         run: node tests/soundpilot.browser.mjs
+      - name: Run SoundPilot WebKit checks
+        run: BROWSER=webkit node tests/soundpilot.browser.mjs
