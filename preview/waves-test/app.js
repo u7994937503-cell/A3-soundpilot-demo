@@ -154,4 +154,4 @@ document.getElementById("resetButton").addEventListener("click", () => {
 engine.setEnvironment("surface");
 setMix();
 updateSourceButtons();
-window.__surfaceWaveTest = { birds, seaWaves, get source(){return source;}, get waveLevel(){return waveLevel;}, get playing(){return playing;} };
+window.__surfaceWaveTest = { engine, birds, seaWaves, get source(){return source;}, get waveLevel(){return waveLevel;}, get playing(){return playing;} };
