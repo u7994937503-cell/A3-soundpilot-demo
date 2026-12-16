@@ -46,6 +46,7 @@ export class SoundPilotEngine {
     this._cancelStopTimer();
     if (!this.context) this._createAudioGraph();
     await this.context.resume();
+    await this._ensureBirdAssets();
     this.master.gain.setTargetAtTime(
       this.masterVolume,
       this.context.currentTime,
@@ -84,8 +85,9 @@ export class SoundPilotEngine {
       if (this.environment === "surface") {
         if (node.key === "pink-900") amount = values.wave * 0.20;
         if (node.key === "brown-180") amount = values.wind * 0.13;
-        // Birds use their own pitched, looping call pattern instead of filtered noise.
-        if (node.key === "bird-calls") amount = values.birds * 0.32;
+        // Authentic field recordings remain a separate, adjustable Birds layer.
+        if (node.key === "bird-song") amount = values.birds * 0.19;
+        if (node.key === "gull-calls") amount = values.birds * 0.09;
       } else if (this.environment === "coast") {
         if (node.key === "pink-900") amount = values.shore * 0.22;
         if (node.key === "brown-180") amount = values.breeze * 0.12;
@@ -184,7 +186,6 @@ export class SoundPilotEngine {
     this._makeNoise("pink", 900);
     this._makeNoise("brown", 180);
     this._makeNoise("pink", 2600);
-    this._makeBirdCalls();
     this._makeTone(118);
     this._makeTone(174);
     this._makeTone(226);
@@ -250,64 +251,53 @@ export class SoundPilotEngine {
     return gain;
   }
 
-  _makeBirdCalls() {
-    const context = this.context;
-    const duration = 8;
-    const frameCount = Math.floor(duration * context.sampleRate);
-    const buffer = context.createBuffer(1, frameCount, context.sampleRate);
-    const samples = buffer.getChannelData(0);
+  async _ensureBirdAssets() {
+    if (this.birdAssetsLoaded) return this.birdRecordingsAvailable || 0;
+    if (this.birdAssetsLoading) return this.birdAssetsLoading;
 
-    // Build a soft, irregular chorus of short upward and downward chirps.
-    // The buffer is synthesized locally, so no external audio file is needed.
-    for (let group = 0; group < 11; group++) {
-      const groupStart = 0.16 + group * 0.69 + Math.random() * 0.12;
-      const noteCount = 2 + Math.floor(Math.random() * 3);
-      for (let note = 0; note < noteCount; note++) {
-        const startTime = groupStart + note * (0.105 + Math.random() * 0.045);
-        const noteDuration = 0.065 + Math.random() * 0.045;
-        const startFrequency = 2250 + Math.random() * 1050;
-        const direction = Math.random() > 0.38 ? 1 : -1;
-        const endFrequency = startFrequency + direction * (420 + Math.random() * 760);
-        const startFrame = Math.floor(startTime * context.sampleRate);
-        const noteFrames = Math.floor(noteDuration * context.sampleRate);
+    const recordings = [
+      {
+        key: "bird-song",
+        url: "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/42/Bird_singing.ogg/Bird_singing.ogg.mp3",
+      },
+      {
+        key: "gull-calls",
+        url: "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/43/Gull_1.ogg/Gull_1.ogg.mp3",
+      },
+    ];
 
-        for (let frame = 0; frame < noteFrames && startFrame + frame < frameCount; frame++) {
-          const progress = frame / noteFrames;
-          const time = frame / context.sampleRate;
-          const frequencySlope = (endFrequency - startFrequency) / noteDuration;
-          const phase = 2 * Math.PI * (
-            startFrequency * time + 0.5 * frequencySlope * time * time
-          );
-          const attack = Math.min(1, time / 0.009);
-          const release = Math.min(1, (noteDuration - time) / 0.018);
-          const envelope = attack * release * Math.exp(-1.55 * progress);
-          const chirp = Math.sin(phase) + 0.18 * Math.sin(phase * 2.01);
-          samples[startFrame + frame] += chirp * envelope * 0.42;
-        }
+    this.birdAssetsLoading = Promise.all(recordings.map(async ({ key, url }) => {
+      try {
+        const response = await fetch(url, { mode: "cors", credentials: "omit" });
+        if (!response.ok) throw new Error(`Bird recording request failed (${response.status}).`);
+        const encoded = await response.arrayBuffer();
+        const buffer = await this.context.decodeAudioData(encoded);
+        this._makeRecordedBirdLayer(key, buffer);
+        return true;
+      } catch (error) {
+        this.birdAssetErrors = [...(this.birdAssetErrors || []), `${key}: ${error.message}`];
+        return false;
       }
-    }
+    })).then((results) => {
+      this.birdAssetsLoaded = true;
+      this.birdAssetsLoading = null;
+      this.birdRecordingsAvailable = results.filter(Boolean).length;
+      return this.birdRecordingsAvailable;
+    });
 
-    let peak = 0;
-    for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]));
-    if (peak > 0.68) {
-      const scale = 0.68 / peak;
-      for (let i = 0; i < samples.length; i++) samples[i] *= scale;
-    }
+    return this.birdAssetsLoading;
+  }
 
-    const source = context.createBufferSource();
+  _makeRecordedBirdLayer(key, buffer) {
+    const source = this.context.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
-    const highpass = context.createBiquadFilter();
-    highpass.type = "highpass";
-    highpass.frequency.value = 1450;
-    const lowpass = context.createBiquadFilter();
-    lowpass.type = "lowpass";
-    lowpass.frequency.value = 5600;
-    const gain = context.createGain();
+    const gain = this.context.createGain();
     gain.gain.value = 0;
-    source.connect(highpass).connect(lowpass).connect(gain).connect(this.master);
-    source.start();
-    this.nodes.push({ source, highpass, lowpass, gain, key: "bird-calls" });
+    source.connect(gain).connect(this.master);
+    // Offset the recordings so their calls do not begin in unison.
+    source.start(0, Math.random() * Math.max(0, buffer.duration - 0.5));
+    this.nodes.push({ source, gain, key });
     return gain;
   }
 
