@@ -57,6 +57,16 @@ try {
   await page.getByRole("button", { name: "Reset layers" }).click();
   assert.equal(await page.locator("#underwater-life").inputValue(), "30");
 
+  // Delay AudioContext.resume so the startup-lock state can be observed deterministically.
+  await page.evaluate(() => {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    const originalResume = AudioContextClass.prototype.resume;
+    AudioContextClass.prototype.resume = function () {
+      return new Promise((resolve, reject) => {
+        setTimeout(() => originalResume.call(this).then(resolve, reject), 300);
+      });
+    };
+  });
   await page.getByRole("button", { name: "Begin listening" }).click();
   assert.equal(await page.locator("#playButton").isDisabled(), true, "Start control should lock while audio initializes");
   await page.waitForFunction(() => {
@@ -65,6 +75,11 @@ try {
       status.startsWith("Audio could not start");
   }, null, { timeout: 10000 });
   assert.equal(await page.locator("#playButton").isDisabled(), false, "Start control should unlock after audio initializes");
+  await page.evaluate(() => {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    // Restore the native method after the controlled startup delay.
+    delete AudioContextClass.prototype.resume;
+  });
   assert.equal(
     await page.locator("#status").textContent().then((value) => value.startsWith("Listening to Underwater.")),
     true,
