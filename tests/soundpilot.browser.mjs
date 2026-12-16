@@ -67,6 +67,19 @@ try {
     true,
     `Audio start failed in browser: ${await page.locator("#status").textContent()} (cause: ${await page.locator("#status").getAttribute("data-audio-error")})`,
   );
+  // Switching environments and changing a layer must remain live during playback.
+  await page.getByRole("button", { name: /Coast/ }).click();
+  assert.equal(await page.locator("#status").textContent().then((value) => value.startsWith("Now listening to Coast.")), true);
+  await page.getByRole("button", { name: /Underwater/ }).click();
+  assert.equal(await page.locator("#status").textContent().then((value) => value.startsWith("Now listening to Underwater.")), true);
+  const liveLife = page.locator("#underwater-life");
+  await liveLife.evaluate((slider) => {
+    slider.value = "60";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  assert.equal(await liveLife.inputValue(), "60");
+  assert.equal(await liveLife.locator("xpath=..").locator("output").evaluate((output) => output.value), "60");
+
   await page.getByRole("button", { name: "Pause listening" }).click();
   await page.waitForFunction(() => document.querySelector("#status").textContent.startsWith("Sound paused."), null, { timeout: 5000 });
 
