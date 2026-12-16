@@ -41,6 +41,13 @@ const birdRecordings = [
   return { ...recording, audio };
 });
 
+// The selected Surface wave layer uses this authentic looping sea recording.
+// Synthetic wave noise is muted in the engine; wind and the real bird tracks remain.
+const seaWaves = new Audio("https://upload.wikimedia.org/wikipedia/commons/transcoded/8/84/Sea_waves.wav/Sea_waves.wav.mp3");
+seaWaves.preload = "auto";
+seaWaves.loop = true;
+seaWaves.volume = 0;
+
 function updateBirdRecordingMix() {
   const intensity = Math.max(0, Math.min(100, values["surface-birds"] ?? 24)) / 100;
   for (const recording of birdRecordings) {
@@ -48,9 +55,18 @@ function updateBirdRecordingMix() {
   }
 }
 
-function startBirdRecordings() {
+function updateSeaWaveMix() {
+  const intensity = Math.max(0, Math.min(100, values["surface-wave"] ?? 62)) / 100;
+  seaWaves.volume = mode === "surface" ? intensity * 0.55 : 0;
+}
+
+function startSurfaceRecordings() {
   updateBirdRecordingMix();
-  return Promise.allSettled(birdRecordings.map(({ audio }) => audio.play()));
+  updateSeaWaveMix();
+  return Promise.allSettled([
+    ...birdRecordings.map(({ audio }) => audio.play()),
+    seaWaves.play(),
+  ]);
 }
 
 function pauseBirdRecordings() {
@@ -58,6 +74,8 @@ function pauseBirdRecordings() {
     audio.pause();
     audio.currentTime = 0;
   }
+  seaWaves.pause();
+  seaWaves.currentTime = 0;
 }
 let mode = "surface";
 let playing = false;
@@ -209,12 +227,15 @@ function renderOcean() {
 }
 
 function currentLayerValues() {
-  return Object.fromEntries(
+  const layers = Object.fromEntries(
     presets[mode].items.map(([, key, initial]) => [
       key,
       values[`${mode}-${key}`] ?? initial,
     ]),
   );
+  // Real sea recording replaces, rather than layers on top of, synthetic Surface waves.
+  if (mode === "surface") layers.wave = 0;
+  return layers;
 }
 
 function buildControls() {
@@ -246,6 +267,7 @@ function buildControls() {
       labelElement.querySelector("output").value = slider.value;
       engine.setLayers(currentLayerValues());
       updateBirdRecordingMix();
+      updateSeaWaveMix();
       renderOcean();
     });
 
@@ -258,6 +280,8 @@ function buildControls() {
   });
 
   engine.setLayers(currentLayerValues());
+  updateBirdRecordingMix();
+  updateSeaWaveMix();
   renderOcean();
   visualCaption.textContent = mode === "underwater"
     ? "A living world beneath the surface"
@@ -303,10 +327,10 @@ playButton.addEventListener("click", async () => {
       // The API is optional; browsers without it keep the normal Web Audio path.
     }
 
-    const birdPlayback = mode === "surface" ? startBirdRecordings() : Promise.resolve([]);
+    const recordingPlayback = mode === "surface" ? startSurfaceRecordings() : Promise.resolve([]);
     await engine.start();
-    const birdResults = await birdPlayback;
-    const birdFailures = birdResults.filter((result) => result.status === "rejected").length;
+    const recordingResults = await recordingPlayback;
+    const recordingFailures = recordingResults.filter((result) => result.status === "rejected").length;
     if (request !== playbackRequest || document.hidden) {
       await engine.stop();
       return;
@@ -315,7 +339,7 @@ playButton.addEventListener("click", async () => {
     renderOcean();
     playButton.textContent = "Pause listening";
     delete status.dataset.audioError;
-    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.` + (mode === "surface" && birdFailures ? " Bird recordings could not load; check the connection." : "");
+    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.` + (mode === "surface" && recordingFailures ? " One or more field recordings could not load; check the connection." : "");
   } catch (error) {
     if (request !== playbackRequest) return;
     status.dataset.audioError = error instanceof Error ? error.message : String(error);
@@ -351,7 +375,7 @@ document.querySelectorAll(".env").forEach((button) => {
     engine.setEnvironment(mode);
     buildControls();
     if (playing) {
-      if (mode === "surface") void startBirdRecordings();
+      if (mode === "surface") void startSurfaceRecordings();
       else pauseBirdRecordings();
       status.textContent = `Now listening to ${presets[mode].title}. Shape the layers below.`;
     }
