@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - soundpilot-engine-extraction
+      - ios-audio-audibility
   pull_request:
     branches:
       - soundpilot-engine-extraction
