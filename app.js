@@ -19,6 +19,85 @@ const presets = {
 };
 
 const engine = new SoundPilotEngine();
+
+// Authentic field recordings, hosted by Wikimedia Commons (both public domain / CC0).
+// The longer birdsong is the foreground layer; the short herring-gull call sits farther back.
+const birdRecordings = [
+  {
+    name: "Garden birdsong",
+    src: "https://upload.wikimedia.org/wikipedia/commons/transcoded/2/2f/Birds_chirping_in_a_garden.ogg/Birds_chirping_in_a_garden.ogg.mp3",
+    weight: 0.72,
+  },
+  {
+    name: "Herring gull",
+    src: "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/43/Gull_1.ogg/Gull_1.ogg.mp3",
+    weight: 0.28,
+  },
+].map((recording) => {
+  const audio = new Audio(recording.src);
+  audio.preload = "auto";
+  audio.loop = true;
+  audio.volume = 0;
+  return { ...recording, audio };
+});
+
+// The selected Surface wave layer uses this authentic looping sea recording.
+// Synthetic wave noise is muted in the engine; wind and the real bird tracks remain.
+const seaWaves = new Audio("https://upload.wikimedia.org/wikipedia/commons/transcoded/8/84/Sea_waves.wav/Sea_waves.wav.mp3");
+seaWaves.preload = "auto";
+seaWaves.loop = true;
+seaWaves.volume = 0;
+
+// Coast uses a separate natural shoreline recording: waves wash over pebbles,
+// with distant doves and a faint boat in the background. Public-domain source.
+const coastShore = new Audio("https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f7/On_a_pebble_beach.ogg/On_a_pebble_beach.ogg.mp3");
+coastShore.preload = "auto";
+coastShore.loop = true;
+coastShore.volume = 0;
+
+function updateBirdRecordingMix() {
+  const intensity = Math.max(0, Math.min(100, values["surface-birds"] ?? 24)) / 100;
+  for (const recording of birdRecordings) {
+    recording.audio.volume = intensity * recording.weight;
+  }
+}
+
+function updateSeaWaveMix() {
+  const intensity = Math.max(0, Math.min(100, values["surface-wave"] ?? 62)) / 100;
+  seaWaves.volume = mode === "surface" ? intensity * 0.55 : 0;
+}
+
+function updateCoastShoreMix() {
+  const intensity = Math.max(0, Math.min(100, values["coast-shore"] ?? 58)) / 100;
+  coastShore.volume = mode === "coast" ? intensity * 0.62 : 0;
+}
+
+function pauseFieldRecordings() {
+  for (const { audio } of birdRecordings) {
+    audio.pause();
+    audio.currentTime = 0;
+  }
+  seaWaves.pause();
+  seaWaves.currentTime = 0;
+  coastShore.pause();
+  coastShore.currentTime = 0;
+}
+
+function startSurfaceRecordings() {
+  pauseFieldRecordings();
+  updateBirdRecordingMix();
+  updateSeaWaveMix();
+  return Promise.allSettled([
+    ...birdRecordings.map(({ audio }) => audio.play()),
+    seaWaves.play(),
+  ]);
+}
+
+function startCoastRecording() {
+  pauseFieldRecordings();
+  updateCoastShoreMix();
+  return Promise.allSettled([coastShore.play()]);
+}
 let mode = "surface";
 let playing = false;
 let starting = false;
@@ -169,12 +248,17 @@ function renderOcean() {
 }
 
 function currentLayerValues() {
-  return Object.fromEntries(
+  const layers = Object.fromEntries(
     presets[mode].items.map(([, key, initial]) => [
       key,
       values[`${mode}-${key}`] ?? initial,
     ]),
   );
+  // Real sea recording replaces, rather than layers on top of, synthetic Surface waves.
+  if (mode === "surface") layers.wave = 0;
+  // The natural pebble-shore recording replaces synthetic Coast surf.
+  if (mode === "coast") layers.shore = 0;
+  return layers;
 }
 
 function buildControls() {
@@ -205,6 +289,9 @@ function buildControls() {
       values[id] = Number(slider.value);
       labelElement.querySelector("output").value = slider.value;
       engine.setLayers(currentLayerValues());
+      updateBirdRecordingMix();
+      updateSeaWaveMix();
+      updateCoastShoreMix();
       renderOcean();
     });
 
@@ -217,6 +304,9 @@ function buildControls() {
   });
 
   engine.setLayers(currentLayerValues());
+  updateBirdRecordingMix();
+  updateSeaWaveMix();
+  updateCoastShoreMix();
   renderOcean();
   visualCaption.textContent = mode === "underwater"
     ? "A living world beneath the surface"
@@ -233,6 +323,7 @@ async function pausePlayback(message) {
   playButton.disabled = false;
   playButton.textContent = "Begin listening";
   status.textContent = message;
+  pauseFieldRecordings();
   await engine.stop();
 }
 
@@ -250,7 +341,25 @@ playButton.addEventListener("click", async () => {
   try {
     engine.setEnvironment(mode);
     engine.setLayers(currentLayerValues());
+
+    // Request playback during the user's click gesture when Safari exposes the API.
+    try {
+      const audioSession = navigator.audioSession;
+      if (audioSession && typeof audioSession.type === "string") {
+        audioSession.type = "playback";
+      }
+    } catch {
+      // The API is optional; browsers without it keep the normal Web Audio path.
+    }
+
+    const recordingPlayback = mode === "surface"
+      ? startSurfaceRecordings()
+      : mode === "coast"
+        ? startCoastRecording()
+        : Promise.resolve([]);
     await engine.start();
+    const recordingResults = await recordingPlayback;
+    const recordingFailures = recordingResults.filter((result) => result.status === "rejected").length;
     if (request !== playbackRequest || document.hidden) {
       await engine.stop();
       return;
@@ -259,11 +368,12 @@ playButton.addEventListener("click", async () => {
     renderOcean();
     playButton.textContent = "Pause listening";
     delete status.dataset.audioError;
-    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.`;
+    status.textContent = `Listening to ${presets[mode].title}. Adjust the layers to shape the sound.` + (recordingFailures ? " One or more field recordings could not load; check the connection." : "");
   } catch (error) {
     if (request !== playbackRequest) return;
     status.dataset.audioError = error instanceof Error ? error.message : String(error);
     playing = false;
+    pauseFieldRecordings();
     playButton.textContent = "Begin listening";
     status.textContent = "Audio could not start in this browser. Please try again.";
   } finally {
@@ -294,6 +404,9 @@ document.querySelectorAll(".env").forEach((button) => {
     engine.setEnvironment(mode);
     buildControls();
     if (playing) {
+      if (mode === "surface") void startSurfaceRecordings();
+      else if (mode === "coast") void startCoastRecording();
+      else pauseFieldRecordings();
       status.textContent = `Now listening to ${presets[mode].title}. Shape the layers below.`;
     }
   });
