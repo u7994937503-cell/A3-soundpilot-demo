@@ -1,0 +1,47 @@
+name: Copilot daily SoundPilot review
+
+on:
+  schedule:
+    - cron: '0 13 * * *' # Daily at 13:00 UTC (15:00 Romania in winter)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  copilot-requests: write
+
+concurrency:
+  group: copilot-daily-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install GitHub Copilot CLI
+        run: npm install -g @github/copilot
+
+      - name: Produce read-only AI project review
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          copilot -p "You are the read-only maintenance reviewer for A3 SoundPilot. Review this repository using only read-only git inspection. Examine the recent commit history, current tracked file list, and relevant source/test diffs. Do not edit, create, delete, or commit files. Do not access secrets, environment values, external services, or make network requests. Do not deploy or publish anything. Return a concise report with these headings: 1) What changed since the previous review (use commit hashes and paths); 2) Current health and test coverage observations; 3) Risks or regressions, with file paths and evidence; 4) Three prioritized next actions. Distinguish verified facts from hypotheses. If there is not enough history to compare, say so. Never invent test results: report only test evidence visible in repository history or committed files." --allow-tool='shell(git:*)' --no-ask-user -s | tee copilot-review.md
+
+      - name: Add review to the workflow summary
+        if: always()
+        run: |
+          if [ -f copilot-review.md ]; then
+            cat copilot-review.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Copilot review did not produce a report. Inspect the job logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
