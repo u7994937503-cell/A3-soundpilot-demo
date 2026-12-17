@@ -1,0 +1,118 @@
+name: Copilot safe maintenance PR agent
+
+on:
+  schedule:
+    - cron: '0 13 * * 1' # Mondays at 13:00 UTC (15:00 Romania in winter)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      copilot-requests: write
+    steps:
+      - name: Check out repository without write credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install GitHub Copilot CLI
+        run: npm install -g @github/copilot
+
+      - name: Ask Copilot for a narrowly scoped maintenance improvement
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          copilot -p "You are a cautious maintenance agent for A3 SoundPilot. Inspect the repository and recent history. You may propose a small, clearly justified improvement ONLY inside existing tests/** or docs/** paths. Do not modify application runtime files, audio assets, deployment files, GitHub workflow files, package manifests, or configuration. Prefer a focused test improvement or a factual documentation correction. Do not invent behavior or test results. Do not access secrets, environment values, external services, or make network requests. Do not commit, push, create branches, or open pull requests. If no low-risk improvement is clearly justified, make no changes. Keep the total diff under 300 lines. Explain your change in the final response." --allow-tool='shell(git:*)' --allow-tool=write --no-ask-user -s
+
+      - name: Export proposed patch
+        run: |
+          git diff --binary > agent.patch
+          if [ ! -s agent.patch ]; then
+            echo "NO_CHANGES" > agent.patch
+          fi
+
+      - name: Upload proposed patch
+        uses: actions/upload-artifact@v4
+        with:
+          name: copilot-maintenance-patch
+          path: agent.patch
+          if-no-files-found: error
+          retention-days: 2
+
+  open-review:
+    needs: propose
+    if: always() && needs.propose.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out current main without persisted credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: main
+
+      - name: Download proposed patch
+        uses: actions/download-artifact@v4
+        with:
+          name: copilot-maintenance-patch
+
+      - name: Validate patch scope and apply without executing it
+        id: patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -qx 'NO_CHANGES' agent.patch; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git apply --check agent.patch
+          git apply --numstat agent.patch | while IFS=$'\t' read -r added deleted path; do
+            case "$path" in
+              tests/*|docs/*) ;;
+              *) echo "Rejected out-of-scope path: $path"; exit 1 ;;
+            esac
+          done
+          if git apply --summary agent.patch | grep -Eq '120000|100755|rename|copy'; then
+            echo "Rejected symlink, executable, rename, or copy change."
+            exit 1
+          fi
+          git apply agent.patch
+          git diff --check
+          changed="$(git status --short)"
+          if [ -z "$changed" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create a branch and draft pull request
+        if: steps.patch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="copilot/maintenance-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -- tests docs
+          git commit -m "Propose Copilot maintenance improvements"
+          git push origin "$branch"
+          gh pr create --draft --base main --head "$branch" \
+            --title "Copilot maintenance proposal" \
+            --body "Automated, narrowly scoped proposal from the Copilot maintenance agent. Changes are limited to tests/ and docs/. No application runtime, deployment, workflow, or configuration files were changed. The patch was scope-checked and whitespace-checked; please review and run the full test suite before merging."
