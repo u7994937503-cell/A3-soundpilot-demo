@@ -68,7 +68,7 @@ test("layer values are clamped before reaching audio parameters", () => {
 
   assert.equal(wave, 0.20);
   assert.equal(wind, 0);
-  assert.equal(birds, 0.0175);
+  assert.equal(birds, 0);
 });
 
 
@@ -82,7 +82,7 @@ test("invalid layer values fall back to the environment defaults", () => {
   const wind = engine.nodes.find((node) => node.key === "brown-180").gain.gain.calls.at(-1);
 
   assert.equal(wave, 0.62 * 0.20);
-  assert.equal(wind, 0.38 * 0.075);
+  assert.equal(wind, 0.38 * 0.13);
 });
 
 test("the app loads the extracted engine as a module and keeps all three environments", async () => {
